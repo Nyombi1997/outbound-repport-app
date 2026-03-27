@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Controller;
+use App\Models\Report;
+use App\Models\User;
+
+class DashboardController extends Controller
+{
+    public function index(): void
+    {
+        if (!can('view_dashboard')) {
+            http_response_code(403);
+            exit('Acces dashboard desactive pour cet utilisateur');
+        }
+
+        $filters = [
+            'year' => $_GET['year'] ?? '',
+            'month' => $_GET['month'] ?? '',
+            'call_date' => $_GET['call_date'] ?? '',
+            'agent_user_id' => $_GET['agent_user_id'] ?? '',
+        ];
+
+        $reportModel = new Report();
+        $user = auth();
+
+        $this->view('dashboard/index', [
+            'filters' => $filters,
+            'reports' => $reportModel->filter($filters, $user),
+            'reasonCategorySummary' => $reportModel->summaryByReasonCategory($filters, $user),
+            'reasonTypeSummary' => $reportModel->summaryByReasonType($filters, $user),
+            'callStatusSummary' => $reportModel->summaryByCallStatus($filters, $user),
+            'users' => (new User())->allVisibleFor($user),
+        ]);
+    }
+}

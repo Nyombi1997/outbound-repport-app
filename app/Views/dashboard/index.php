@@ -1,0 +1,83 @@
+<div class="card">
+    <h1>Dashboard</h1>
+    <form method="GET" action="<?= url('/dashboard') ?>" class="grid grid-3">
+        <div>
+            <label>Annee</label>
+            <input type="number" name="year" value="<?= e((string) $filters['year']) ?>">
+        </div>
+        <div>
+            <label>Mois</label>
+            <input type="number" min="1" max="12" name="month" value="<?= e((string) $filters['month']) ?>">
+        </div>
+        <div>
+            <label>Jour</label>
+            <input type="date" name="call_date" value="<?= e((string) $filters['call_date']) ?>">
+        </div>
+        <?php if (auth()['role'] !== 'agent'): ?>
+            <div>
+                <label>Agent</label>
+                <select name="agent_user_id">
+                    <option value="">Tous</option>
+                    <?php foreach ($users as $item): ?>
+                        <option value="<?= e((string) $item['id']) ?>" <?= (string) $filters['agent_user_id'] === (string) $item['id'] ? 'selected' : '' ?>>
+                            <?= e($item['full_name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        <?php endif; ?>
+        <div class="actions" style="align-self:end">
+            <button type="submit">Filtrer</button>
+            <a class="btn btn-light" href="<?= url('/reports/export?' . http_build_query($filters)) ?>">Exporter Excel</a>
+        </div>
+    </form>
+</div>
+
+<div class="stats">
+    <div class="stat"><strong>Total rapports</strong><div><?= count($reports) ?></div></div>
+    <div class="stat"><strong>Total categories</strong><div><?= count($reasonCategorySummary) ?></div></div>
+    <div class="stat"><strong>Total types</strong><div><?= count($reasonTypeSummary) ?></div></div>
+    <div class="stat"><strong>Total status</strong><div><?= count($callStatusSummary) ?></div></div>
+</div>
+
+<div class="grid grid-2" style="margin-top:20px">
+    <div class="card">
+        <h2>Raisons par categorie</h2>
+        <?php require dirname(__DIR__) . '/partials/chart.php'; renderChart($reasonCategorySummary); ?>
+    </div>
+    <div class="card">
+        <h2>Raisons par type</h2>
+        <?php renderChart($reasonTypeSummary); ?>
+    </div>
+    <div class="card">
+        <h2>Status des appels</h2>
+        <?php renderChart($callStatusSummary); ?>
+    </div>
+    <div class="card">
+        <h2>Derniers rapports</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Agent</th>
+                        <th>Client</th>
+                        <th>Statut</th>
+                        <th>Raison</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach (array_slice($reports, 0, 10) as $report): ?>
+                        <tr>
+                            <td><?= e($report['call_date']) ?></td>
+                            <td><?= e($report['agent_name_label']) ?></td>
+                            <td><?= e($report['customer_name']) ?></td>
+                            <td><?= e($report['call_status']) ?></td>
+                            <td><?= e($report['reason_type']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

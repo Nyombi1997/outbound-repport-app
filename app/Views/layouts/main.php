@@ -1,0 +1,93 @@
+<?php $currentUser = auth(); ?>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= e(config('app.name')) ?></title>
+    <style>
+        :root {
+            --bg: #f5f1e8;
+            --surface: #fffdf8;
+            --ink: #1d2a3a;
+            --accent: #006d77;
+            --accent-soft: #d9f1ef;
+            --danger: #b00020;
+            --ok: #166534;
+            --line: #d8d1c4;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Segoe UI, sans-serif; background: linear-gradient(180deg, #f9f5ee, #eef3f5); color: var(--ink); }
+        a { color: var(--accent); text-decoration: none; }
+        .layout { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+        .sidebar { background: #0f2d33; color: white; padding: 24px; }
+        .sidebar a { color: white; display: block; padding: 10px 12px; border-radius: 10px; margin-bottom: 6px; }
+        .sidebar a:hover { background: rgba(255,255,255,.12); }
+        .content { padding: 24px; }
+        .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(29,42,58,.05); }
+        .grid { display: grid; gap: 16px; }
+        .grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+        .grid-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+        .stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+        .stat { background: var(--accent-soft); border-radius: 14px; padding: 16px; }
+        label { display: block; font-size: 14px; margin-bottom: 6px; font-weight: 600; }
+        input, select, textarea, button { width: 100%; border-radius: 10px; border: 1px solid var(--line); padding: 11px 12px; font: inherit; }
+        textarea { min-height: 110px; resize: vertical; }
+        button, .btn { background: var(--accent); color: white; border: none; cursor: pointer; display: inline-block; width: auto; padding: 11px 16px; }
+        .btn-secondary { background: #465a69; }
+        .btn-light { background: #eaf5f4; color: #0f2d33; }
+        .table-wrap { overflow: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; border-bottom: 1px solid var(--line); font-size: 14px; text-align: left; vertical-align: top; }
+        .flash { padding: 14px 16px; border-radius: 12px; margin-bottom: 16px; }
+        .flash.success { background: #e6f7eb; color: var(--ok); }
+        .flash.error { background: #fde7eb; color: var(--danger); }
+        .chart { display: grid; gap: 10px; }
+        .bar-row { display: grid; grid-template-columns: 180px 1fr 50px; gap: 10px; align-items: center; font-size: 13px; }
+        .bar { height: 14px; border-radius: 999px; background: linear-gradient(90deg, #006d77, #83c5be); }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .login { max-width: 460px; margin: 8vh auto; }
+        hr { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
+        @media (max-width: 900px) {
+            .layout { grid-template-columns: 1fr; }
+            .sidebar { padding-bottom: 10px; }
+            .bar-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<?php if ($currentUser): ?>
+    <div class="layout">
+        <aside class="sidebar">
+            <h2><?= e(config('app.name')) ?></h2>
+            <p><?= e($currentUser['full_name']) ?><br><small><?= e($currentUser['role']) ?></small></p>
+            <?php if (can('view_dashboard')): ?><a href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
+            <?php if (can('view_reports')): ?><a href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
+            <?php if ($currentUser['role'] === 'agent' && can('create_reports')): ?>
+                <a href="<?= url('/reports/create') ?>">Saisir un rapport</a>
+            <?php endif; ?>
+            <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('import_reports')): ?>
+                <a href="<?= url('/reports/import') ?>">Importer Excel</a>
+            <?php endif; ?>
+            <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('manage_users')): ?>
+                <a href="<?= url('/users') ?>">Utilisateurs</a>
+            <?php endif; ?>
+            <?php if ($currentUser['role'] === 'super_user' && can('manage_lookups')): ?>
+                <a href="<?= url('/lookups') ?>">Parametrage</a>
+            <?php endif; ?>
+            <form method="POST" action="<?= url('/logout') ?>">
+                <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+                <button type="submit" class="btn-secondary">Deconnexion</button>
+            </form>
+        </aside>
+        <main class="content">
+            <?php if ($message = flash('success')): ?><div class="flash success"><?= e($message) ?></div><?php endif; ?>
+            <?php if ($message = flash('error')): ?><div class="flash error"><?= e($message) ?></div><?php endif; ?>
+            <?php require $viewFile; ?>
+        </main>
+    </div>
+<?php else: ?>
+    <main class="content"><?php require $viewFile; ?></main>
+<?php endif; ?>
+</body>
+</html>

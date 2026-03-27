@@ -1,0 +1,35 @@
+<?php
+
+use App\Controllers\AuthController;
+use App\Controllers\DashboardController;
+use App\Controllers\LookupController;
+use App\Controllers\ReportController;
+use App\Controllers\UserController;
+use App\Core\AuthMiddleware;
+
+require_once dirname(__DIR__) . '/app/Helpers/helpers.php';
+
+$router->get('/', [AuthController::class, 'loginForm']);
+$router->get('/login', [AuthController::class, 'loginForm']);
+$router->post('/login', [AuthController::class, 'login']);
+$router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
+
+$router->get('/dashboard', [DashboardController::class, 'index'], [AuthMiddleware::class]);
+
+$router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/reports/create', [ReportController::class, 'create'], [AuthMiddleware::class]);
+$router->post('/reports/store', [ReportController::class, 'store'], [AuthMiddleware::class]);
+$router->get('/reports/edit', [ReportController::class, 'edit'], [AuthMiddleware::class]);
+$router->post('/reports/update', [ReportController::class, 'update'], [AuthMiddleware::class]);
+$router->get('/reports/import', [ReportController::class, 'importForm'], [AuthMiddleware::class]);
+$router->post('/reports/import', [ReportController::class, 'import'], [AuthMiddleware::class]);
+$router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class]);
+
+$router->get('/users', [UserController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/users/create', [UserController::class, 'create'], [AuthMiddleware::class]);
+$router->post('/users/store', [UserController::class, 'store'], [AuthMiddleware::class]);
+$router->post('/users/permissions', [UserController::class, 'updatePermissions'], [AuthMiddleware::class]);
+
+$router->get('/lookups', [LookupController::class, 'index'], [AuthMiddleware::class]);
+$router->post('/lookups/store', [LookupController::class, 'store'], [AuthMiddleware::class]);
+$router->post('/lookups/update', [LookupController::class, 'update'], [AuthMiddleware::class]);

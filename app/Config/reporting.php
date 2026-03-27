@@ -1,0 +1,33 @@
+<?php
+
+return [
+    'import_headers' => [
+        'Call date',
+        'year',
+        'moth',
+        'Month',
+        'Agent name',
+        'CUSTOMERS ID',
+        'CUSTOMERS NAME',
+        'Package',
+        'Area',
+        'Category',
+        'MONTH',
+        'Contact',
+        'Statut call',
+        'Chanel',
+        'Customer Gender',
+        'calls tentative to join customer',
+        'month of churn',
+        'Customer availabilty for talking',
+        'Customer feedback after talking',
+        'Reasons category',
+        'Reason type',
+        'Reason type2',
+        'Owner',
+        'customer case create to fix issue',
+        'ONT Serial Number',
+        'Colonne2',
+        'Colonne3',
+    ],
+];
