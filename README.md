@@ -20,7 +20,7 @@ composer install
    - [database.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Config/database.php)
    - [app.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Config/app.php)
    - [mail.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Config/mail.php)
-4. Fais pointer Apache vers le dossier `public`.
+4. Fais pointer Apache vers la racine du projet.
 5. Connecte-toi avec:
    - `super@example.com`
    - `password`
@@ -84,7 +84,7 @@ Crée la base en exécutant schema.sql.
 Lance composer install dans le dossier du projet.
 Vérifie la connexion MySQL dans app/Config/database.php.
 Vérifie l’URL de base dans app/Config/app.php.
-Fais pointer Apache vers le dossier public.
+Fais pointer Apache vers la racine du projet.
 Connecte-toi avec super@example.com / password.
 Pour intervenir plus tard:
 
@@ -102,4 +102,3 @@ Si tu veux, je peux faire la suite maintenant:
 brancher tout ça pour qu’il tourne directement avec ton Wamp
 compléter 100% de toutes les listes de raisons/type/catégories si tu veux une base exactement identique à ton métier
 ajouter suppression, pagination, recherche et statistiques plus avancées
-

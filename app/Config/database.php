@@ -5,6 +5,6 @@ return [
     'port' => '3306',
     'dbname' => 'outbound_reporting',
     'username' => 'root',
-    'password' => '',
+    'password' => 'LIThelp@2024',
     'charset' => 'utf8mb4',
 ];

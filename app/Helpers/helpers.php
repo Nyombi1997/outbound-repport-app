@@ -18,7 +18,38 @@ function config(string $key)
 
 function url(string $path = ''): string
 {
-    return rtrim(config('app.base_url'), '/') . $path;
+    $basePath = rtrim((string) config('app.base_url'), '/');
+    $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+    $scriptDir = dirname($scriptName);
+
+    if ($scriptDir === '.' || $scriptDir === '/') {
+        $scriptDir = '';
+    }
+
+    if ($basePath === '' && $scriptDir !== '') {
+        $basePath = rtrim($scriptDir, '/');
+    }
+
+    $path = $path === '' ? '/' : '/' . ltrim($path, '/');
+
+    if (basename($scriptName) === 'index.php') {
+        $frontController = rtrim($basePath, '/') . '/index.php';
+        if ($path === '/') {
+            return $frontController;
+        }
+
+        $parts = parse_url($path);
+        $route = $parts['path'] ?? '/';
+        $query = $parts['query'] ?? '';
+
+        return $frontController . '?route=' . rawurlencode($route) . ($query !== '' ? '&' . $query : '');
+    }
+
+    if ($path === '/' && $basePath !== '') {
+        return $basePath;
+    }
+
+    return rtrim($basePath, '/') . $path;
 }
 
 function auth(): ?array

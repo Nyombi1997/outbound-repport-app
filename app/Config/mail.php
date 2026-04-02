@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'from_name' => 'Liquid Vacation',
+    'from_name' => 'OUTBOUND REPORT',
     'from_email' => 'liquidVacancy@liquid.tech',
     'host' => 'smtp.sendgrid.net',
     'username' => 'apikey',

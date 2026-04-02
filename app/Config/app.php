@@ -2,7 +2,7 @@
 
 return [
     'name' => 'Outbound Reporting',
-    'base_url' => '/OUT-BOUND-REPPORT/public',
+    'base_url' => '/outbound-repport-app',
     'timezone' => 'Europe/Paris',
     'welcome_subject' => 'Bienvenue sur la plateforme de reporting',
 ];

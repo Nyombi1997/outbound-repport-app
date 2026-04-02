@@ -87,7 +87,11 @@
         </main>
     </div>
 <?php else: ?>
-    <main class="content"><?php require $viewFile; ?></main>
+    <main class="content">
+        <?php if ($message = flash('success')): ?><div class="flash success"><?= e($message) ?></div><?php endif; ?>
+        <?php if ($message = flash('error')): ?><div class="flash error"><?= e($message) ?></div><?php endif; ?>
+        <?php require $viewFile; ?>
+    </main>
 <?php endif; ?>
 </body>
 </html>
