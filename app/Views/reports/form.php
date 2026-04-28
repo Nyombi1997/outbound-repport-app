@@ -4,6 +4,17 @@
     <form method="POST" action="<?= url($report ? '/reports/update' : '/reports/store') ?>" class="grid grid-3">
         <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
         <?php if ($report): ?><input type="hidden" name="id" value="<?= e((string) $report['id']) ?>"><?php endif; ?>
+        <div>
+            <label>Campagne</label>
+            <select name="extra_column_2" required>
+                <option value="">Choisir une campagne</option>
+                <?php foreach ($campaigns as $campaign): ?>
+                    <option value="<?= e($campaign['value']) ?>" <?= ($reportData['extra_column_2'] ?? '') === $campaign['value'] ? 'selected' : '' ?>>
+                        <?= e($campaign['value']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
         <div><label>Date appel</label><input type="date" name="call_date" value="<?= e($reportData['call_date'] ?? date('Y-m-d')) ?>" required></div>
         <div><label>Annee</label><input type="number" name="year" value="<?= e((string) ($reportData['year'] ?? date('Y'))) ?>"></div>
         <div><label>Mois numero</label><input type="number" name="month_number" value="<?= e((string) ($reportData['month_number'] ?? date('n'))) ?>"></div>
@@ -49,7 +60,6 @@
         <div><label>Owner</label><input type="text" name="owner_name" value="<?= e($reportData['owner_name'] ?? '') ?>"></div>
         <div><label>Case reference</label><input type="text" name="case_reference" value="<?= e($reportData['case_reference'] ?? '') ?>"></div>
         <div><label>ONT serial number</label><input type="text" name="ont_serial_number" value="<?= e($reportData['ont_serial_number'] ?? '') ?>"></div>
-        <div><label>Colonne2</label><input type="text" name="extra_column_2" value="<?= e($reportData['extra_column_2'] ?? '') ?>"></div>
         <div><label>Colonne3</label><input type="text" name="extra_column_3" value="<?= e($reportData['extra_column_3'] ?? '') ?>"></div>
         <div style="grid-column:1/-1"><button type="submit"><?= $report ? 'Mettre a jour' : 'Enregistrer' ?></button></div>
     </form>

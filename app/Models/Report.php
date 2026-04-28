@@ -29,6 +29,12 @@ class Report extends Model
         $stmt->execute($data);
     }
 
+    public function deleteByCampaign(string $campaign): void
+    {
+        $stmt = $this->db()->prepare("DELETE FROM {$this->table} WHERE extra_column_2 = :campaign");
+        $stmt->execute(['campaign' => $campaign]);
+    }
+
     public function find(int $id): ?array
     {
         $stmt = $this->db()->prepare(
@@ -68,6 +74,11 @@ class Report extends Model
     public function summaryByCallStatus(array $filters, array $user): array
     {
         return $this->aggregate('call_status', $filters, $user);
+    }
+
+    public function summaryByCampaign(array $filters, array $user): array
+    {
+        return $this->aggregate('extra_column_2', $filters, $user);
     }
 
     private function aggregate(string $field, array $filters, array $user): array
@@ -110,6 +121,11 @@ class Report extends Model
         if (!empty($filters['call_date'])) {
             $where[] = "DATE({$prefix}call_date) = :call_date";
             $params['call_date'] = $filters['call_date'];
+        }
+
+        if (!empty($filters['campaign'])) {
+            $where[] = "{$prefix}extra_column_2 = :campaign";
+            $params['campaign'] = $filters['campaign'];
         }
 
         return [$where, $params];

@@ -8,6 +8,13 @@ use App\Core\Model;
 
 class Lookup extends Model
 {
+    public function find(int $id): ?array
+    {
+        $stmt = $this->db()->prepare("SELECT * FROM lookups WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $id]);
+        return $stmt->fetch() ?: null;
+    }
+
     public function all(string $type): array
     {
         $stmt = $this->db()->prepare("SELECT * FROM lookups WHERE type = :type ORDER BY label");
@@ -52,5 +59,11 @@ class Lookup extends Model
             'label' => $value,
             'parent_value' => $parent,
         ]);
+    }
+
+    public function delete(int $id): void
+    {
+        $stmt = $this->db()->prepare("DELETE FROM lookups WHERE id = :id");
+        $stmt->execute(['id' => $id]);
     }
 }

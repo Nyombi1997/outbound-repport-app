@@ -38,15 +38,54 @@ composer install
 - Email de bienvenue au premier login
 - Gestion des utilisateurs par roles
 - Saisie et modification de rapports
+- Gestion des campagnes par `admin` et `super_user`
+- Choix d'une campagne par l'agent au moment de saisir un rapport
 - Filtres par annee, mois, jour et agent
+- Filtres et statistiques par campagne
 - Totaux et graphiques simples
 - Import Excel avec controle des entetes
 - Export Excel des rapports filtres
+- Parametrage des campagnes par admin/super utilisateur
 - Parametrage des status/categorie/types par super utilisateur
+
+## Campagnes
+
+Les campagnes sont stockees dans la table existante `lookups` avec le type `campaign`.
+Je n'ai pas ajoute de nouvelle table SQL.
+
+Pour creer, modifier ou supprimer une campagne, connecte-toi avec un compte `admin` ou `super_user`, puis ouvre `Campagnes`.
+La suppression d'une campagne supprime aussi tous les rapports lies a cette campagne.
+Exemples de noms possibles:
+
+- `Welcome client`
+- `Verification technique`
+
+Dans les rapports, la campagne choisie est enregistree dans la colonne existante `reports.extra_column_2`.
+Dans l'interface et dans l'export Excel, cette colonne est affichee comme `Campagne`.
+
+Si tu veux precharger des campagnes directement en SQL, ajoute seulement des lignes dans `lookups`, par exemple:
+
+
+## SQL necessaire
+
+Pour la version actuelle, aucune nouvelle table SQL et aucune nouvelle colonne SQL ne sont obligatoires.
+Le systeme utilise uniquement les tables et colonnes deja presentes dans ta structure:
+
+- `lookups.type = 'campaign'` pour enregistrer les campagnes.
+- `lookups.value` et `lookups.label` pour le nom de la campagne.
+- `reports.extra_column_2` pour enregistrer la campagne choisie dans chaque rapport.
+
+Action obligatoire pour utiliser les campagnes:
+
+
+Tu peux aussi creer les campagnes directement dans l'application avec un compte `admin` ou `super_user`, depuis le menu `Parametrage`.
+
+Si plus tard tu veux une structure SQL plus propre, tu peux ajouter une vraie table `campaigns` et une colonne `reports.campaign_id`, mais ce n'est pas necessaire pour que le systeme actuel fonctionne.
 
 ## Recommandations
 
 - Deplacer les identifiants SMTP dans des variables d'environnement.
+- Creer au moins une campagne dans `Parametrage` avant que les agents saisissent leurs rapports.
 - Completer toute la liste de `reason_type` dans la table `lookups`.
 - Ajouter pagination, recherche plein texte et journal d'audit.
 

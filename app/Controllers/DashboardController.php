@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Models\Lookup;
 use App\Models\Report;
 use App\Models\User;
 
@@ -22,6 +23,7 @@ class DashboardController extends Controller
             'month' => $_GET['month'] ?? '',
             'call_date' => $_GET['call_date'] ?? '',
             'agent_user_id' => $_GET['agent_user_id'] ?? '',
+            'campaign' => $_GET['campaign'] ?? '',
         ];
 
         $reportModel = new Report();
@@ -33,7 +35,9 @@ class DashboardController extends Controller
             'reasonCategorySummary' => $reportModel->summaryByReasonCategory($filters, $user),
             'reasonTypeSummary' => $reportModel->summaryByReasonType($filters, $user),
             'callStatusSummary' => $reportModel->summaryByCallStatus($filters, $user),
+            'campaignSummary' => $reportModel->summaryByCampaign($filters, $user),
             'users' => (new User())->allVisibleFor($user),
+            'campaigns' => (new Lookup())->all('campaign'),
         ]);
     }
 }

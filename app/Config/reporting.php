@@ -27,7 +27,7 @@ return [
         'Owner',
         'customer case create to fix issue',
         'ONT Serial Number',
-        'Colonne2',
+        'Campagne',
         'Colonne3',
     ],
 ];

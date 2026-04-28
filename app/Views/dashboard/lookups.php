@@ -1,14 +1,23 @@
 <div class="card">
     <h1>Parametrage des listes</h1>
-    <p>Le super utilisateur peut ajouter ou modifier les status d'appel, categories et types de raisons.</p>
+    <p>Les admins et le super utilisateur peuvent ajouter ou modifier les campagnes. Le super utilisateur garde aussi les autres listes metier.</p>
 </div>
 
 <div class="grid grid-3">
-    <?php foreach ([
-        "Status d'appel" => ['type' => 'call_status', 'rows' => $callStatuses, 'showParent' => false],
-        'Raisons par categorie' => ['type' => 'reason_category', 'rows' => $reasonCategories, 'showParent' => false],
-        'Types de raison' => ['type' => 'reason_type', 'rows' => $reasonTypes, 'showParent' => true],
-    ] as $title => $meta): ?>
+    <?php
+    $sections = [
+        'Campagnes' => ['type' => 'campaign', 'rows' => $campaigns, 'showParent' => false],
+    ];
+
+    if ($canManageAllLookups) {
+        $sections += [
+            "Status d'appel" => ['type' => 'call_status', 'rows' => $callStatuses, 'showParent' => false],
+            'Raisons par categorie' => ['type' => 'reason_category', 'rows' => $reasonCategories, 'showParent' => false],
+            'Types de raison' => ['type' => 'reason_type', 'rows' => $reasonTypes, 'showParent' => true],
+        ];
+    }
+    ?>
+    <?php foreach ($sections as $title => $meta): ?>
         <div class="card">
             <h2><?= e($title) ?></h2>
             <form method="POST" action="<?= url('/lookups/store') ?>">
@@ -21,7 +30,7 @@
                     </div>
                 <?php endif; ?>
                 <div>
-                    <label>Valeur</label>
+                    <label><?= $meta['type'] === 'campaign' ? 'Nom de la campagne' : 'Valeur' ?></label>
                     <input type="text" name="value" required>
                 </div>
                 <div style="margin-top:12px"><button type="submit">Ajouter</button></div>

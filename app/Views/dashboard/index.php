@@ -13,6 +13,17 @@
             <label>Jour</label>
             <input type="date" name="call_date" value="<?= e((string) $filters['call_date']) ?>">
         </div>
+        <div>
+            <label>Campagne</label>
+            <select name="campaign">
+                <option value="">Toutes</option>
+                <?php foreach ($campaigns as $campaign): ?>
+                    <option value="<?= e($campaign['value']) ?>" <?= (string) $filters['campaign'] === (string) $campaign['value'] ? 'selected' : '' ?>>
+                        <?= e($campaign['value']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
         <?php if (auth()['role'] !== 'agent'): ?>
             <div>
                 <label>Agent</label>
@@ -38,6 +49,7 @@
     <div class="stat"><strong>Total categories</strong><div><?= count($reasonCategorySummary) ?></div></div>
     <div class="stat"><strong>Total types</strong><div><?= count($reasonTypeSummary) ?></div></div>
     <div class="stat"><strong>Total status</strong><div><?= count($callStatusSummary) ?></div></div>
+    <div class="stat"><strong>Total campagnes</strong><div><?= count($campaignSummary) ?></div></div>
 </div>
 
 <div class="grid grid-2" style="margin-top:20px">
@@ -54,12 +66,17 @@
         <?php renderChart($callStatusSummary); ?>
     </div>
     <div class="card">
+        <h2>Rapports par campagne</h2>
+        <?php renderChart($campaignSummary); ?>
+    </div>
+    <div class="card">
         <h2>Derniers rapports</h2>
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
                         <th>Date</th>
+                        <th>Campagne</th>
                         <th>Agent</th>
                         <th>Client</th>
                         <th>Statut</th>
@@ -70,6 +87,7 @@
                     <?php foreach (array_slice($reports, 0, 10) as $report): ?>
                         <tr>
                             <td><?= e($report['call_date']) ?></td>
+                            <td><?= e($report['extra_column_2']) ?></td>
                             <td><?= e($report['agent_name_label']) ?></td>
                             <td><?= e($report['customer_name']) ?></td>
                             <td><?= e($report['call_status']) ?></td>

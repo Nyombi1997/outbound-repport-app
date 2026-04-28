@@ -25,12 +25,15 @@ class ReportController extends Controller
             'month' => $_GET['month'] ?? '',
             'call_date' => $_GET['call_date'] ?? '',
             'agent_user_id' => $_GET['agent_user_id'] ?? '',
+            'campaign' => $_GET['campaign'] ?? '',
         ];
 
+        $lookup = new Lookup();
         $this->view('reports/index', [
             'reports' => (new Report())->filter($filters, $user),
             'filters' => $filters,
             'users' => (new User())->allVisibleFor($user),
+            'campaigns' => $lookup->all('campaign'),
         ]);
     }
 
@@ -47,6 +50,7 @@ class ReportController extends Controller
             'callStatuses' => $lookup->all('call_status'),
             'reasonCategories' => $lookup->all('reason_category'),
             'reasonTypes' => $lookup->groupedReasonTypes(),
+            'campaigns' => $lookup->all('campaign'),
         ]);
     }
 
@@ -84,6 +88,7 @@ class ReportController extends Controller
             'callStatuses' => $lookup->all('call_status'),
             'reasonCategories' => $lookup->all('reason_category'),
             'reasonTypes' => $lookup->groupedReasonTypes(),
+            'campaigns' => $lookup->all('campaign'),
         ]);
     }
 
@@ -146,6 +151,7 @@ class ReportController extends Controller
             'month' => $_GET['month'] ?? '',
             'call_date' => $_GET['call_date'] ?? '',
             'agent_user_id' => $_GET['agent_user_id'] ?? '',
+            'campaign' => $_GET['campaign'] ?? '',
         ];
 
         $reports = (new Report())->filter($filters, auth());

@@ -25,6 +25,17 @@
             <label>Jour</label>
             <input type="date" name="call_date" value="<?= e((string) $filters['call_date']) ?>">
         </div>
+        <div>
+            <label>Campagne</label>
+            <select name="campaign">
+                <option value="">Toutes</option>
+                <?php foreach ($campaigns as $campaign): ?>
+                    <option value="<?= e($campaign['value']) ?>" <?= (string) $filters['campaign'] === (string) $campaign['value'] ? 'selected' : '' ?>>
+                        <?= e($campaign['value']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
         <?php if (auth()['role'] !== 'agent'): ?>
             <div>
                 <label>Agent</label>
@@ -47,6 +58,7 @@
         <thead>
             <tr>
                 <th>Date</th>
+                <th>Campagne</th>
                 <th>Agent</th>
                 <th>Customer ID</th>
                 <th>Customer</th>
@@ -61,6 +73,7 @@
             <?php foreach ($reports as $report): ?>
                 <tr>
                     <td><?= e($report['call_date']) ?></td>
+                    <td><?= e($report['extra_column_2']) ?></td>
                     <td><?= e($report['agent_name_label']) ?></td>
                     <td><?= e($report['customer_id']) ?></td>
                     <td><?= e($report['customer_name']) ?></td>

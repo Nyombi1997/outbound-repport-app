@@ -72,8 +72,8 @@
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('manage_users')): ?>
                 <a href="<?= url('/users') ?>">Utilisateurs</a>
             <?php endif; ?>
-            <?php if ($currentUser['role'] === 'super_user' && can('manage_lookups')): ?>
-                <a href="<?= url('/lookups') ?>">Parametrage</a>
+            <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true)): ?>
+                <a href="<?= url('/campaigns') ?>">Campagnes</a>
             <?php endif; ?>
             <form method="POST" action="<?= url('/logout') ?>">
                 <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">

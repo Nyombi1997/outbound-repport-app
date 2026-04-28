@@ -6,32 +6,131 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\Lookup;
+use App\Models\Report;
 
 class LookupController extends Controller
 {
-    public function index(): void
+    public function campaigns(): void
     {
-        if (auth()['role'] !== 'super_user' || !can('manage_lookups')) {
+        if (!$this->canManageAnyLookup()) {
             http_response_code(403);
-            exit('Acces reserve au super utilisateur');
+            exit('Acces reserve aux admins');
+        }
+
+        $this->view('dashboard/campaigns', [
+            'campaigns' => (new Lookup())->all('campaign'),
+        ]);
+    }
+
+    public function storeCampaign(): void
+    {
+        verify_csrf();
+        if (!$this->canManageAnyLookup()) {
+            http_response_code(403);
+            exit('Acces refuse');
+        }
+
+        $value = trim($_POST['value'] ?? '');
+        if ($value === '') {
+            flash('error', 'Veuillez saisir une campagne.');
+            $this->redirect('/campaigns');
+        }
+
+        (new Lookup())->create('campaign', $value);
+        flash('success', 'Campagne ajoutee.');
+        $this->redirect('/campaigns');
+    }
+
+    public function updateCampaign(): void
+    {
+        verify_csrf();
+        if (!$this->canManageAnyLookup()) {
+            http_response_code(403);
+            exit('Acces refuse');
         }
 
         $lookup = new Lookup();
-        $this->view('dashboard/lookups', [
-            'callStatuses' => $lookup->all('call_status'),
-            'reasonCategories' => $lookup->all('reason_category'),
-            'reasonTypes' => $lookup->all('reason_type'),
-        ]);
+        $row = $lookup->find((int) ($_POST['id'] ?? 0));
+        $value = trim($_POST['value'] ?? '');
+
+        if (!$row || $row['type'] !== 'campaign') {
+            http_response_code(404);
+            exit('Campagne introuvable');
+        }
+
+        if ($value === '') {
+            flash('error', 'Veuillez saisir une campagne.');
+            $this->redirect('/campaigns');
+        }
+
+        $lookup->update((int) $row['id'], $value);
+        flash('success', 'Campagne mise a jour.');
+        $this->redirect('/campaigns');
+    }
+
+    public function deleteCampaign(): void
+    {
+        verify_csrf();
+        if (!$this->canManageAnyLookup()) {
+            http_response_code(403);
+            exit('Acces refuse');
+        }
+
+        $lookup = new Lookup();
+        $row = $lookup->find((int) ($_POST['id'] ?? 0));
+
+        if (!$row || $row['type'] !== 'campaign') {
+            http_response_code(404);
+            exit('Campagne introuvable');
+        }
+
+        (new Report())->deleteByCampaign($row['value']);
+        $lookup->delete((int) $row['id']);
+
+        flash('success', 'Campagne et rapports lies supprimes.');
+        $this->redirect('/campaigns');
+    }
+
+    public function index(): void
+    {
+        if (!$this->canManageAnyLookup()) {
+            http_response_code(403);
+            exit('Acces reserve aux admins');
+        }
+
+        $lookup = new Lookup();
+        $data = [
+            'campaigns' => $lookup->all('campaign'),
+            'canManageAllLookups' => auth()['role'] === 'super_user' && can('manage_lookups'),
+        ];
+
+        if ($data['canManageAllLookups']) {
+            $data += [
+                'callStatuses' => $lookup->all('call_status'),
+                'reasonCategories' => $lookup->all('reason_category'),
+                'reasonTypes' => $lookup->all('reason_type'),
+            ];
+        }
+
+        $this->view('dashboard/lookups', $data);
     }
 
     public function store(): void
     {
         verify_csrf();
-        if (auth()['role'] !== 'super_user' || !can('manage_lookups')) {
+        $type = trim($_POST['type'] ?? '');
+        if (!$this->canManageLookupType($type)) {
             http_response_code(403);
-            exit('Acces reserve au super utilisateur');
+            exit('Acces refuse');
         }
-        (new Lookup())->create(trim($_POST['type'] ?? ''), trim($_POST['value'] ?? ''), trim($_POST['parent_value'] ?? '') ?: null);
+
+        $value = trim($_POST['value'] ?? '');
+        if ($value === '') {
+            flash('error', 'Veuillez saisir une valeur.');
+            $this->redirect('/lookups');
+        }
+
+        (new Lookup())->create($type, $value, trim($_POST['parent_value'] ?? '') ?: null);
         flash('success', 'Element ajoute.');
         $this->redirect('/lookups');
     }
@@ -39,12 +138,36 @@ class LookupController extends Controller
     public function update(): void
     {
         verify_csrf();
-        if (auth()['role'] !== 'super_user' || !can('manage_lookups')) {
+        $lookup = new Lookup();
+        $row = $lookup->find((int) ($_POST['id'] ?? 0));
+
+        if (!$row || !$this->canManageLookupType($row['type'])) {
             http_response_code(403);
-            exit('Acces reserve au super utilisateur');
+            exit('Acces refuse');
         }
-        (new Lookup())->update((int) ($_POST['id'] ?? 0), trim($_POST['value'] ?? ''), trim($_POST['parent_value'] ?? '') ?: null);
+
+        $value = trim($_POST['value'] ?? '');
+        if ($value === '') {
+            flash('error', 'Veuillez saisir une valeur.');
+            $this->redirect('/lookups');
+        }
+
+        $lookup->update((int) $row['id'], $value, trim($_POST['parent_value'] ?? '') ?: null);
         flash('success', 'Element mis a jour.');
         $this->redirect('/lookups');
+    }
+
+    private function canManageAnyLookup(): bool
+    {
+        return in_array(auth()['role'], ['admin', 'super_user'], true);
+    }
+
+    private function canManageLookupType(string $type): bool
+    {
+        if ($type === 'campaign') {
+            return $this->canManageAnyLookup();
+        }
+
+        return auth()['role'] === 'super_user' && can('manage_lookups');
     }
 }

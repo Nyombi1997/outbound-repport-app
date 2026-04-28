@@ -23,6 +23,10 @@ class ExcelService
         }
 
         $headers = array_map(static fn ($value) => trim((string) $value), $rows[0]);
+        if (($headers[25] ?? '') === 'Colonne2') {
+            $headers[25] = 'Campagne';
+        }
+
         if ($headers !== config('reporting.import_headers')) {
             return ['success' => false, 'message' => 'Les entetes de la premiere feuille ne correspondent pas a la structure attendue.'];
         }

@@ -1,0 +1,8 @@
+INSERT INTO lookups (type, value, label, parent_value, created_at, updated_at)
+VALUES
+('campaign', 'Welcome client', 'Welcome client', NULL, NOW(), NOW()),
+('campaign', 'Verification technique', 'Verification technique', NULL, NOW(), NOW());
+
+
+INSERT INTO lookups (type, value, label, parent_value, created_at, updated_at)
+VALUES ('campaign', 'Welcome client', 'Welcome client', NULL, NOW(), NOW());
