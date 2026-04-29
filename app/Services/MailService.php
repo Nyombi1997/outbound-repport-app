@@ -18,7 +18,7 @@ class MailService
             $safeName = htmlspecialchars($toName, ENT_QUOTES, 'UTF-8');
             $safeEmail = htmlspecialchars($toEmail, ENT_QUOTES, 'UTF-8');
             $safePassword = htmlspecialchars($password, ENT_QUOTES, 'UTF-8');
-            $loginUrl = url('/login');
+            $loginUrl = 'http://41.174.155.178/outbound-repport-app/';
 
             $mail->CharSet = 'UTF-8';
             $mail->isSMTP();
