@@ -46,6 +46,8 @@ composer install
 - Filtres et statistiques par campagne
 - Totaux et graphiques simples
 - Import Excel avec controle des entetes
+- Import d'une base de travail Excel, assignation a un agent et modele Excel telechargeable
+- Suivi de progression des bases assignees aux agents dans le dashboard admin/super_user
 - Export Excel des rapports filtres
 - Parametrage des campagnes par admin/super utilisateur
 - Parametrage des status/categorie/types par super utilisateur
@@ -72,8 +74,17 @@ Si tu veux precharger des campagnes directement en SQL, ajoute seulement des lig
 
 Pour que la suppression des utilisateurs conserve les rapports, ajoute cette colonne:
 
+
+Pour que la base de travail Excel fonctionne, ajoute cette table et cette colonne:
+
 ```sql
-ALTER TABLE users ADD deleted_at DATETIME NULL AFTER welcome_email_sent_at;
+
+```
+
+Si `work_items` existe deja sans campagne, ajoute seulement:
+
+```sql
+
 ```
 
 Le systeme utilise ensuite les tables et colonnes deja presentes dans ta structure:
@@ -82,6 +93,9 @@ Le systeme utilise ensuite les tables et colonnes deja presentes dans ta structu
 - `lookups.value` et `lookups.label` pour le nom de la campagne.
 - `reports.extra_column_2` pour enregistrer la campagne choisie dans chaque rapport.
 - `users.deleted_at` pour masquer un utilisateur supprime sans supprimer ses rapports.
+- `work_items` pour stocker les lignes de la base de travail importee depuis Excel.
+- `work_items.campaign` pour lier chaque ligne importee a la campagne du rapport a faire.
+- `reports.work_item_id` pour lier un rapport d'appel a une ligne assignee.
 
 Action obligatoire pour utiliser les campagnes:
 

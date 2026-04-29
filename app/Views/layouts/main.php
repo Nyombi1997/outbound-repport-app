@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e(config('app.name')) ?></title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         :root {
             --bg: #f5f1e8;
@@ -69,11 +70,13 @@
             <p><?= e($currentUser['full_name']) ?><br><small><?= e($currentUser['role']) ?></small></p>
             <?php if (can('view_dashboard')): ?><a href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
             <?php if (can('view_reports')): ?><a href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
+            <a href="<?= url('/work-items') ?>">Base de travail</a>
             <?php if ($currentUser['role'] === 'agent' && can('create_reports')): ?>
                 <a href="<?= url('/reports/create') ?>">Saisir un rapport</a>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('import_reports')): ?>
                 <a href="<?= url('/reports/import') ?>">Importer Excel</a>
+                <a href="<?= url('/work-items/import') ?>">Importer base</a>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('manage_users')): ?>
                 <a href="<?= url('/users') ?>">Utilisateurs</a>
@@ -87,17 +90,30 @@
             </form>
         </aside>
         <main class="content">
-            <?php if ($message = flash('success')): ?><div class="flash success"><?= e($message) ?></div><?php endif; ?>
-            <?php if ($message = flash('error')): ?><div class="flash error"><?= e($message) ?></div><?php endif; ?>
+            <?php $successMessage = flash('success'); $errorMessage = flash('error'); ?>
+            <?php if ($successMessage): ?><div class="flash success"><?= e($successMessage) ?></div><?php endif; ?>
+            <?php if ($errorMessage): ?><div class="flash error"><?= e($errorMessage) ?></div><?php endif; ?>
             <?php require $viewFile; ?>
         </main>
     </div>
 <?php else: ?>
     <main class="content">
-        <?php if ($message = flash('success')): ?><div class="flash success"><?= e($message) ?></div><?php endif; ?>
-        <?php if ($message = flash('error')): ?><div class="flash error"><?= e($message) ?></div><?php endif; ?>
+        <?php $successMessage = flash('success'); $errorMessage = flash('error'); ?>
+        <?php if ($successMessage): ?><div class="flash success"><?= e($successMessage) ?></div><?php endif; ?>
+        <?php if ($errorMessage): ?><div class="flash error"><?= e($errorMessage) ?></div><?php endif; ?>
         <?php require $viewFile; ?>
     </main>
+<?php endif; ?>
+<?php if (!empty($successMessage) || !empty($errorMessage)): ?>
+<script>
+if (window.Swal) {
+    Swal.fire({
+        icon: <?= json_encode(!empty($errorMessage) ? 'error' : 'success') ?>,
+        text: <?= json_encode($errorMessage ?: $successMessage) ?>,
+        confirmButtonColor: '#006d77'
+    });
+}
+</script>
 <?php endif; ?>
 </body>
 </html>

@@ -1,12 +1,30 @@
-<?php $reportData = $report ?? []; ?>
+<?php
+$reportData = $report ?? [];
+if (!$report && !empty($workItem)) {
+    $reportData = [
+        'customer_id' => $workItem['customer_id'] ?? '',
+        'customer_name' => $workItem['customer_name'] ?? '',
+        'package_name' => $workItem['gpon_plan'] ?? '',
+        'area' => $workItem['customer_address'] ?? '',
+        'contact' => $workItem['contact_number'] ?? '',
+        'customer_feedback' => '',
+        'ont_serial_number' => $workItem['ont_serial_number'] ?? '',
+        'extra_column_2' => $workItem['campaign'] ?? '',
+    ];
+}
+?>
 <div class="card">
     <h1><?= $report ? 'Modifier le rapport' : 'Saisir un rapport' ?></h1>
     <form method="POST" action="<?= url($report ? '/reports/update' : '/reports/store') ?>" class="grid grid-3">
         <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
         <?php if ($report): ?><input type="hidden" name="id" value="<?= e((string) $report['id']) ?>"><?php endif; ?>
+        <?php if (!$report && !empty($workItem)): ?><input type="hidden" name="work_item_id" value="<?= e((string) $workItem['id']) ?>"><?php endif; ?>
         <div>
             <label>Campagne</label>
-            <select name="extra_column_2" required>
+            <?php if (!$report && !empty($workItem)): ?>
+                <input type="hidden" name="extra_column_2" value="<?= e($reportData['extra_column_2'] ?? '') ?>">
+            <?php endif; ?>
+            <select name="extra_column_2" required <?= (!$report && !empty($workItem)) ? 'disabled' : '' ?>>
                 <option value="">Choisir une campagne</option>
                 <?php foreach ($campaigns as $campaign): ?>
                     <option value="<?= e($campaign['value']) ?>" <?= ($reportData['extra_column_2'] ?? '') === $campaign['value'] ? 'selected' : '' ?>>

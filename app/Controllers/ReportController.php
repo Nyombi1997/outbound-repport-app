@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Models\Lookup;
 use App\Models\Report;
 use App\Models\User;
+use App\Models\WorkItem;
 use App\Services\ExcelService;
 
 class ReportController extends Controller
@@ -45,8 +46,15 @@ class ReportController extends Controller
         }
 
         $lookup = new Lookup();
+        $workItem = !empty($_GET['work_item_id']) ? (new WorkItem())->find((int) $_GET['work_item_id']) : null;
+        if ($workItem && (int) $workItem['assigned_user_id'] !== (int) auth()['id']) {
+            http_response_code(404);
+            exit('Base introuvable');
+        }
+
         $this->view('reports/form', [
             'report' => null,
+            'workItem' => $workItem,
             'callStatuses' => $lookup->all('call_status'),
             'reasonCategories' => $lookup->all('reason_category'),
             'reasonTypes' => $lookup->groupedReasonTypes(),
@@ -66,8 +74,15 @@ class ReportController extends Controller
         $payload = $this->reportPayload();
         $payload['agent_user_id'] = auth()['id'];
         $payload['source'] = 'manual';
+        if (!empty($_POST['work_item_id'])) {
+            $payload['work_item_id'] = (int) $_POST['work_item_id'];
+        }
 
         (new Report())->create($payload);
+        if (!empty($payload['work_item_id'])) {
+            (new WorkItem())->markCompleted((int) $payload['work_item_id']);
+        }
+
         flash('success', 'Rapport enregistre avec succes.');
         $this->redirect('/reports');
     }
@@ -85,6 +100,7 @@ class ReportController extends Controller
         $lookup = new Lookup();
         $this->view('reports/form', [
             'report' => $report,
+            'workItem' => null,
             'callStatuses' => $lookup->all('call_status'),
             'reasonCategories' => $lookup->all('reason_category'),
             'reasonTypes' => $lookup->groupedReasonTypes(),

@@ -9,6 +9,8 @@ use App\Models\User;
 use DateTime;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ExcelService
 {
@@ -126,5 +128,139 @@ class ExcelService
         $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
         $writer->save('php://output');
         exit;
+    }
+
+    public function importWorkItems(string $filePath, int $assignedUserId, int $importedBy, string $campaign, string $sourceFile = ''): array
+    {
+        $spreadsheet = IOFactory::load($filePath);
+        $sheet = $spreadsheet->getSheet(0);
+        $rows = $sheet->toArray(null, true, true, false);
+
+        if (count($rows) < 2) {
+            return ['success' => false, 'message' => 'Le fichier Excel est vide.'];
+        }
+
+        $headers = array_map(static fn ($value) => trim((string) $value), $rows[0]);
+        $positions = $this->workHeaderPositions($headers);
+        $expectedHeaders = config('reporting.work_item_headers');
+        $missing = array_values(array_filter($expectedHeaders, static fn ($header) => !isset($positions[$header])));
+
+        if ($missing !== []) {
+            return [
+                'success' => false,
+                'message' => 'Le fichier est trop different du modele SQL attendu. Entetes manquantes: ' . implode(', ', $missing),
+            ];
+        }
+
+        $workItem = new \App\Models\WorkItem();
+        $columns = config('reporting.work_item_columns');
+        $count = 0;
+
+        foreach (array_slice($rows, 1) as $row) {
+            if ($this->isEmptyRow($row)) {
+                continue;
+            }
+
+            $data = [
+                'assigned_user_id' => $assignedUserId,
+                'imported_by' => $importedBy,
+                'campaign' => $campaign,
+                'source_file' => $sourceFile !== '' ? $sourceFile : basename($filePath),
+                'progress_status' => 'pending',
+            ];
+
+            foreach ($columns as $header => $column) {
+                $value = $row[$positions[$header]] ?? null;
+                $data[$column] = in_array($column, ['start_date', 'last_top_up_expiry'], true)
+                    ? $this->excelDate($value)
+                    : trim((string) $value);
+            }
+
+            $data['days_since_last_top_up'] = (int) ($data['days_since_last_top_up'] ?: 0);
+            $workItem->create($data);
+            $count++;
+        }
+
+        return ['success' => true, 'message' => "{$count} lignes assignees avec succes."];
+    }
+
+    public function exportWorkTemplate(): void
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(config('reporting.work_item_headers'), null, 'A1');
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="modele-base-travail.xlsx"');
+        header('Cache-Control: max-age=0');
+
+        (new Xlsx($spreadsheet))->save('php://output');
+        exit;
+    }
+
+    private function workHeaderPositions(array $headers): array
+    {
+        $aliases = [
+            'Customer Key' => ['customer key', 'customer_key'],
+            'Customer ID' => ['customer id', 'customers id', 'customer_id'],
+            'Customer Name' => ['customer name', 'customers name', 'customer_name'],
+            'Service ID' => ['service id', 'service_id'],
+            'GPONPlan' => ['gponplan', 'gpon plan', 'package'],
+            'ONTSerial Number' => ['ontserial number', 'ont serial number', 'ontserialnumber'],
+            'Start Date' => ['start date', 'start_date'],
+            'Email Address' => ['email address', 'email_address', 'email'],
+            'contactnumber' => ['contactnumber', 'contact number', 'contact'],
+            'Address' => ['address', 'adresse'],
+            'Last Top Up Expiry' => ['last top up expiry', 'last_top_up_expiry'],
+            'Days Since Last Top Up' => ['days since last top up', 'days_since_last_top_up'],
+            'Status' => ['status', 'statut'],
+        ];
+
+        $positions = [];
+        foreach ($headers as $index => $header) {
+            $normalized = $this->normalizeHeader((string) $header);
+            foreach ($aliases as $expected => $values) {
+                if (in_array($normalized, array_map([$this, 'normalizeHeader'], $values), true)) {
+                    $positions[$expected] = $index;
+                }
+            }
+        }
+
+        return $positions;
+    }
+
+    private function normalizeHeader(string $header): string
+    {
+        $header = strtolower(trim($header));
+        $header = preg_replace('/[^a-z0-9]+/', ' ', $header) ?? $header;
+        return trim(preg_replace('/\s+/', ' ', $header) ?? $header);
+    }
+
+    private function excelDate(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_numeric($value)) {
+            return ExcelDate::excelToDateTimeObject((float) $value)->format('Y-m-d');
+        }
+
+        try {
+            return (new DateTime((string) $value))->format('Y-m-d');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function isEmptyRow(array $row): bool
+    {
+        foreach ($row as $value) {
+            if (trim((string) $value) !== '') {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

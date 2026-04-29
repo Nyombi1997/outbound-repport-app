@@ -69,6 +69,33 @@
         <h2>Rapports par campagne</h2>
         <?php renderChart($campaignSummary); ?>
     </div>
+    <?php if (auth()['role'] !== 'agent'): ?>
+        <div class="card">
+            <h2>Progression des agents</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Agent</th>
+                            <th>Total assigne</th>
+                            <th>Termine</th>
+                            <th>Progression</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($agentProgress as $progress): ?>
+                            <tr>
+                                <td><?= e($progress['label']) ?></td>
+                                <td><?= e((string) $progress['total']) ?></td>
+                                <td><?= e((string) $progress['completed']) ?></td>
+                                <td><?= e((string) $progress['percent']) ?>%</td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    <?php endif; ?>
     <div class="card">
         <h2>Derniers rapports</h2>
         <div class="table-wrap">

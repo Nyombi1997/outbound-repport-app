@@ -5,6 +5,7 @@ use App\Controllers\DashboardController;
 use App\Controllers\LookupController;
 use App\Controllers\ReportController;
 use App\Controllers\UserController;
+use App\Controllers\WorkItemController;
 use App\Core\AuthMiddleware;
 
 require_once dirname(__DIR__) . '/app/Helpers/helpers.php';
@@ -24,6 +25,11 @@ $router->post('/reports/update', [ReportController::class, 'update'], [AuthMiddl
 $router->get('/reports/import', [ReportController::class, 'importForm'], [AuthMiddleware::class]);
 $router->post('/reports/import', [ReportController::class, 'import'], [AuthMiddleware::class]);
 $router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class]);
+
+$router->get('/work-items', [WorkItemController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/work-items/import', [WorkItemController::class, 'importForm'], [AuthMiddleware::class]);
+$router->post('/work-items/import', [WorkItemController::class, 'import'], [AuthMiddleware::class]);
+$router->get('/work-items/template', [WorkItemController::class, 'template'], [AuthMiddleware::class]);
 
 $router->get('/users', [UserController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/users/create', [UserController::class, 'create'], [AuthMiddleware::class]);

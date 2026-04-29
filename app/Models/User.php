@@ -53,18 +53,31 @@ class User extends Model
     {
         if ($currentUser['role'] === 'super_user') {
             $where = $this->hasDeletedAtColumn() ? 'WHERE deleted_at IS NULL ' : '';
-            $rows = $this->db()->query("SELECT * FROM {$this->table} {$where}ORDER BY full_name")->fetchAll();
+            $rows = $this->db()->query("SELECT * FROM {$this->table} {$where}ORDER BY created_at DESC, id DESC")->fetchAll();
             return array_map(fn ($row) => $row + ['permissions' => $this->permissions((int) $row['id'])], $rows);
         }
 
         if ($currentUser['role'] === 'admin') {
-            $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE (role = 'agent' OR id = :id){$this->notDeletedSql()} ORDER BY full_name");
+            $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE (role = 'agent' OR id = :id){$this->notDeletedSql()} ORDER BY created_at DESC, id DESC");
             $stmt->execute(['id' => $currentUser['id']]);
             $rows = $stmt->fetchAll();
             return array_map(fn ($row) => $row + ['permissions' => $this->permissions((int) $row['id'])], $rows);
         }
 
         return [$currentUser + ['permissions' => $this->permissions((int) $currentUser['id'])]];
+    }
+
+    public function agentsVisibleFor(array $currentUser): array
+    {
+        if ($currentUser['role'] === 'agent') {
+            return [$currentUser + ['permissions' => $this->permissions((int) $currentUser['id'])]];
+        }
+
+        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE role = 'agent'{$this->notDeletedSql()} ORDER BY full_name");
+        $stmt->execute();
+        $rows = $stmt->fetchAll();
+
+        return array_map(fn ($row) => $row + ['permissions' => $this->permissions((int) $row['id'])], $rows);
     }
 
     public function create(array $data): int

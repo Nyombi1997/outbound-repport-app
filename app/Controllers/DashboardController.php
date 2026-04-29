@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Models\Lookup;
 use App\Models\Report;
 use App\Models\User;
+use App\Models\WorkItem;
 
 class DashboardController extends Controller
 {
@@ -36,6 +37,7 @@ class DashboardController extends Controller
             'reasonTypeSummary' => $reportModel->summaryByReasonType($filters, $user),
             'callStatusSummary' => $reportModel->summaryByCallStatus($filters, $user),
             'campaignSummary' => $reportModel->summaryByCampaign($filters, $user),
+            'agentProgress' => (new WorkItem())->progressByAgent($filters, $user),
             'users' => (new User())->allVisibleFor($user),
             'campaigns' => (new Lookup())->all('campaign'),
         ]);
