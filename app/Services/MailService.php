@@ -9,12 +9,17 @@ use PHPMailer\PHPMailer\PHPMailer;
 
 class MailService
 {
-    public function sendWelcomeEmail(string $toEmail, string $toName): bool
+    public function sendWelcomeEmail(string $toEmail, string $toName, string $password): bool
     {
         $config = require dirname(__DIR__) . '/Config/mail.php';
         $mail = new PHPMailer(true);
 
         try {
+            $safeName = htmlspecialchars($toName, ENT_QUOTES, 'UTF-8');
+            $safeEmail = htmlspecialchars($toEmail, ENT_QUOTES, 'UTF-8');
+            $safePassword = htmlspecialchars($password, ENT_QUOTES, 'UTF-8');
+            $loginUrl = url('/login');
+
             $mail->CharSet = 'UTF-8';
             $mail->isSMTP();
             $mail->Host = $config['host'];
@@ -30,10 +35,13 @@ class MailService
             $mail->Subject = config('app.welcome_subject');
             $mail->Body = "
                 <h1 style='color:#021024;text-align:center'>Bienvenue sur Outbound Reporting</h1>
-                <p>Bonjour <strong>{$toName}</strong>,</p>
-                <p>Votre compte est pret. Vous pouvez maintenant utiliser la plateforme pour saisir et suivre les rapports d'appels.</p>
+                <p>Bonjour <strong>{$safeName}</strong>,</p>
+                <p>Votre profil a ete cree. Voici vos identifiants de connexion:</p>
+                <p><strong>Email:</strong> {$safeEmail}<br><strong>Mot de passe:</strong> {$safePassword}</p>
+                <p><a href='{$loginUrl}'>Se connecter</a></p>
                 <p>Merci,<br>L'equipe Reporting</p>
             ";
+            $mail->AltBody = "Bonjour {$toName},\n\nVotre profil a ete cree.\nEmail: {$toEmail}\nMot de passe: {$password}\n\nConnexion: {$loginUrl}";
 
             $mail->send();
             return true;

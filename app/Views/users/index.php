@@ -18,6 +18,7 @@
                 <th>Actif</th>
                 <th>Premier login</th>
                 <th>Permissions agent</th>
+                <th>Action</th>
             </tr>
         </thead>
         <tbody>
@@ -46,6 +47,17 @@
                                     </label>
                                 <?php endforeach; ?>
                                 <button type="submit" style="margin-top:8px">Enregistrer</button>
+                            </form>
+                        <?php else: ?>
+                            -
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <?php if ((int) $user['id'] !== (int) auth()['id'] && $user['role'] !== 'super_user' && (auth()['role'] === 'super_user' || $user['role'] === 'agent')): ?>
+                            <form method="POST" action="<?= url('/users/delete') ?>" onsubmit="return confirm('Supprimer cet utilisateur sans supprimer ses rapports ?')">
+                                <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+                                <input type="hidden" name="user_id" value="<?= e((string) $user['id']) ?>">
+                                <button type="submit" class="btn-danger">Supprimer</button>
                             </form>
                         <?php else: ?>
                             -

@@ -18,12 +18,7 @@ class AuthService
 
         $_SESSION['user_id'] = $user['id'];
 
-        if ($user['welcome_email_sent_at'] === null) {
-            $sent = (new MailService())->sendWelcomeEmail($user['email'], $user['full_name']);
-            if ($sent) {
-                (new User())->markWelcomeEmailSent((int) $user['id']);
-            }
-        }
+        (new User())->markFirstLogin((int) $user['id']);
 
         return true;
     }

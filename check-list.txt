@@ -1,8 +1,10 @@
 Répond en une seule phrase sans top de blabla et soit concis
 Suis ma façon de programmer
+Suis mon design actuel
 Ne touche pas à bdd.php
 si il faut que j'ajoute des tables ou colonnes sql dit le moi dans le readme pour que le système fonctionne correctement
-le site est en mcv
+le site est en mvc
 le site doit être responsive design
+Fais bien attention au routage que tu feras si tu en fais pour que ça ne casse pas je suis sous linux
 
 j'ai join ma structure bdd

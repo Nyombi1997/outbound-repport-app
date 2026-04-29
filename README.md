@@ -37,6 +37,8 @@ composer install
 - Authentification par session
 - Email de bienvenue au premier login
 - Gestion des utilisateurs par roles
+- Creation utilisateur avec generation de mot de passe et email contenant les identifiants
+- Suppression logique des utilisateurs sans perte des rapports
 - Saisie et modification de rapports
 - Gestion des campagnes par `admin` et `super_user`
 - Choix d'une campagne par l'agent au moment de saisir un rapport
@@ -68,12 +70,18 @@ Si tu veux precharger des campagnes directement en SQL, ajoute seulement des lig
 
 ## SQL necessaire
 
-Pour la version actuelle, aucune nouvelle table SQL et aucune nouvelle colonne SQL ne sont obligatoires.
-Le systeme utilise uniquement les tables et colonnes deja presentes dans ta structure:
+Pour que la suppression des utilisateurs conserve les rapports, ajoute cette colonne:
+
+```sql
+ALTER TABLE users ADD deleted_at DATETIME NULL AFTER welcome_email_sent_at;
+```
+
+Le systeme utilise ensuite les tables et colonnes deja presentes dans ta structure:
 
 - `lookups.type = 'campaign'` pour enregistrer les campagnes.
 - `lookups.value` et `lookups.label` pour le nom de la campagne.
 - `reports.extra_column_2` pour enregistrer la campagne choisie dans chaque rapport.
+- `users.deleted_at` pour masquer un utilisateur supprime sans supprimer ses rapports.
 
 Action obligatoire pour utiliser les campagnes:
 

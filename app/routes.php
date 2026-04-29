@@ -29,6 +29,7 @@ $router->get('/users', [UserController::class, 'index'], [AuthMiddleware::class]
 $router->get('/users/create', [UserController::class, 'create'], [AuthMiddleware::class]);
 $router->post('/users/store', [UserController::class, 'store'], [AuthMiddleware::class]);
 $router->post('/users/permissions', [UserController::class, 'updatePermissions'], [AuthMiddleware::class]);
+$router->post('/users/delete', [UserController::class, 'delete'], [AuthMiddleware::class]);
 
 $router->get('/campaigns', [LookupController::class, 'campaigns'], [AuthMiddleware::class]);
 $router->post('/campaigns/store', [LookupController::class, 'storeCampaign'], [AuthMiddleware::class]);

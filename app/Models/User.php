@@ -12,7 +12,7 @@ class User extends Model
 
     public function findByEmail(string $email): ?array
     {
-        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE email = :email LIMIT 1");
+        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE email = :email{$this->notDeletedSql()} LIMIT 1");
         $stmt->execute(['email' => $email]);
         $user = $stmt->fetch() ?: null;
         if (!$user) {
@@ -25,7 +25,7 @@ class User extends Model
 
     public function findByFullName(string $fullName): ?array
     {
-        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE full_name = :full_name LIMIT 1");
+        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE full_name = :full_name{$this->notDeletedSql()} LIMIT 1");
         $stmt->execute(['full_name' => $fullName]);
         $user = $stmt->fetch() ?: null;
         if (!$user) {
@@ -38,7 +38,7 @@ class User extends Model
 
     public function findById(int $id): ?array
     {
-        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE id = :id LIMIT 1");
+        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE id = :id{$this->notDeletedSql()} LIMIT 1");
         $stmt->execute(['id' => $id]);
         $user = $stmt->fetch() ?: null;
         if (!$user) {
@@ -52,12 +52,13 @@ class User extends Model
     public function allVisibleFor(array $currentUser): array
     {
         if ($currentUser['role'] === 'super_user') {
-            $rows = $this->db()->query("SELECT * FROM {$this->table} ORDER BY full_name")->fetchAll();
+            $where = $this->hasDeletedAtColumn() ? 'WHERE deleted_at IS NULL ' : '';
+            $rows = $this->db()->query("SELECT * FROM {$this->table} {$where}ORDER BY full_name")->fetchAll();
             return array_map(fn ($row) => $row + ['permissions' => $this->permissions((int) $row['id'])], $rows);
         }
 
         if ($currentUser['role'] === 'admin') {
-            $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE role = 'agent' OR id = :id ORDER BY full_name");
+            $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE (role = 'agent' OR id = :id){$this->notDeletedSql()} ORDER BY full_name");
             $stmt->execute(['id' => $currentUser['id']]);
             $rows = $stmt->fetchAll();
             return array_map(fn ($row) => $row + ['permissions' => $this->permissions((int) $row['id'])], $rows);
@@ -73,7 +74,7 @@ class User extends Model
 
         $stmt = $this->db()->prepare(
             "INSERT INTO {$this->table} (full_name, email, password_hash, role, is_active, welcome_email_sent_at, created_at, updated_at)
-             VALUES (:full_name, :email, :password_hash, :role, :is_active, NULL, NOW(), NOW())"
+             VALUES (:full_name, :email, :password_hash, :role, :is_active, :welcome_email_sent_at, NOW(), NOW())"
         );
         $stmt->execute($data);
         $userId = (int) $this->db()->lastInsertId();
@@ -85,7 +86,37 @@ class User extends Model
     {
         $stmt = $this->db()->prepare(
             "UPDATE {$this->table}
-             SET welcome_email_sent_at = NOW(), first_login_at = COALESCE(first_login_at, NOW()), updated_at = NOW()
+             SET welcome_email_sent_at = NOW(), updated_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $userId]);
+    }
+
+    public function markFirstLogin(int $userId): void
+    {
+        $stmt = $this->db()->prepare(
+            "UPDATE {$this->table}
+             SET first_login_at = COALESCE(first_login_at, NOW()), updated_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $userId]);
+    }
+
+    public function softDelete(int $userId): void
+    {
+        if (!$this->hasDeletedAtColumn()) {
+            $stmt = $this->db()->prepare(
+                "UPDATE {$this->table}
+                 SET is_active = 0, updated_at = NOW()
+                 WHERE id = :id"
+            );
+            $stmt->execute(['id' => $userId]);
+            return;
+        }
+
+        $stmt = $this->db()->prepare(
+            "UPDATE {$this->table}
+             SET is_active = 0, deleted_at = NOW(), updated_at = NOW()
              WHERE id = :id"
         );
         $stmt->execute(['id' => $userId]);
@@ -121,6 +152,32 @@ class User extends Model
         }
 
         return $permissions;
+    }
+
+    private function notDeletedSql(): string
+    {
+        return $this->hasDeletedAtColumn() ? ' AND deleted_at IS NULL' : '';
+    }
+
+    private function hasDeletedAtColumn(): bool
+    {
+        static $exists = null;
+
+        if ($exists !== null) {
+            return $exists;
+        }
+
+        $stmt = $this->db()->prepare(
+            "SELECT COUNT(*)
+             FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE()
+             AND TABLE_NAME = :table
+             AND COLUMN_NAME = 'deleted_at'"
+        );
+        $stmt->execute(['table' => $this->table]);
+        $exists = (int) $stmt->fetchColumn() > 0;
+
+        return $exists;
     }
 
     public function defaultPermissions(string $role): array

@@ -36,6 +36,10 @@
         button, .btn { background: var(--accent); color: white; border: none; cursor: pointer; display: inline-block; width: auto; padding: 11px 16px; }
         .btn-secondary { background: #465a69; }
         .btn-light { background: #eaf5f4; color: #0f2d33; }
+        .btn-danger { background: var(--danger); color: white; }
+        .password-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+        .checkbox-line { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 400; }
+        .checkbox-line input { width: auto; }
         .table-wrap { overflow: auto; }
         table { width: 100%; border-collapse: collapse; }
         th, td { padding: 10px; border-bottom: 1px solid var(--line); font-size: 14px; text-align: left; vertical-align: top; }
@@ -52,6 +56,8 @@
             .layout { grid-template-columns: 1fr; }
             .sidebar { padding-bottom: 10px; }
             .bar-row { grid-template-columns: 1fr; }
+            .password-row { grid-template-columns: 1fr; }
+            button, .btn { width: 100%; text-align: center; }
         }
     </style>
 </head>
