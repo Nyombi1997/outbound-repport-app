@@ -9,6 +9,7 @@ use App\Models\Lookup;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Services\ExcelService;
+use App\Services\MailService;
 
 class WorkItemController extends Controller
 {
@@ -63,13 +64,27 @@ class WorkItemController extends Controller
             $this->redirect('/work-items/import');
         }
 
+        $sourceFile = $_FILES['excel_file']['name'] ?? '';
         $result = (new ExcelService())->importWorkItems(
             $_FILES['excel_file']['tmp_name'],
             $assignedUserId,
             (int) auth()['id'],
             $campaign,
-            $_FILES['excel_file']['name'] ?? ''
+            $sourceFile
         );
+        if ($result['success']) {
+            $agent = (new User())->findById($assignedUserId);
+            if ($agent && !empty($agent['email'])) {
+                (new MailService())->sendWorkAssignmentEmail(
+                    $agent['email'],
+                    $agent['full_name'],
+                    auth()['full_name'],
+                    $campaign,
+                    (int) ($result['count'] ?? 0),
+                    $sourceFile
+                );
+            }
+        }
         flash($result['success'] ? 'success' : 'error', $result['message']);
         $this->redirect($result['success'] ? '/work-items' : '/work-items/import');
     }

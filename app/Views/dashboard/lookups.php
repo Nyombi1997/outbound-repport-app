@@ -7,6 +7,7 @@
     <?php
     $sections = [
         'Campagnes' => ['type' => 'campaign', 'rows' => $campaigns, 'showParent' => false],
+        'Channels' => ['type' => 'channel', 'rows' => $channels, 'showParent' => false],
     ];
 
     if ($canManageAllLookups) {

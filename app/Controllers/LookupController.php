@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Models\Lookup;
 use App\Models\Report;
+use App\Models\WorkItem;
 
 class LookupController extends Controller
 {
@@ -85,9 +86,10 @@ class LookupController extends Controller
         }
 
         (new Report())->deleteByCampaign($row['value']);
+        (new WorkItem())->deleteByCampaign($row['value']);
         $lookup->delete((int) $row['id']);
 
-        flash('success', 'Campagne et rapports lies supprimes.');
+        flash('success', 'Campagne, rapports et base importee lies supprimes.');
         $this->redirect('/campaigns');
     }
 
@@ -101,6 +103,7 @@ class LookupController extends Controller
         $lookup = new Lookup();
         $data = [
             'campaigns' => $lookup->all('campaign'),
+            'channels' => $lookup->all('channel'),
             'canManageAllLookups' => auth()['role'] === 'super_user' && can('manage_lookups'),
         ];
 
@@ -164,7 +167,7 @@ class LookupController extends Controller
 
     private function canManageLookupType(string $type): bool
     {
-        if ($type === 'campaign') {
+        if (in_array($type, ['campaign', 'channel'], true)) {
             return $this->canManageAnyLookup();
         }
 

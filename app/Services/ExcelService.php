@@ -28,6 +28,10 @@ class ExcelService
         if (($headers[25] ?? '') === 'Colonne2') {
             $headers[25] = 'Campagne';
         }
+        if (($headers[26] ?? '') === 'Colonne3') {
+            unset($headers[26]);
+            $headers = array_values($headers);
+        }
 
         if ($headers !== config('reporting.import_headers')) {
             return ['success' => false, 'message' => 'Les entetes de la premiere feuille ne correspondent pas a la structure attendue.'];
@@ -73,7 +77,6 @@ class ExcelService
                 'case_reference' => (string) ($row[23] ?? ''),
                 'ont_serial_number' => (string) ($row[24] ?? ''),
                 'extra_column_2' => (string) ($row[25] ?? ''),
-                'extra_column_3' => (string) ($row[26] ?? ''),
                 'source' => 'excel_import',
             ]);
         }
@@ -116,7 +119,6 @@ class ExcelService
                 $report['case_reference'],
                 $report['ont_serial_number'],
                 $report['extra_column_2'],
-                $report['extra_column_3'],
             ], null, "A{$rowNumber}");
             $rowNumber++;
         }
@@ -166,6 +168,7 @@ class ExcelService
                 'imported_by' => $importedBy,
                 'campaign' => $campaign,
                 'source_file' => $sourceFile !== '' ? $sourceFile : basename($filePath),
+                'customer_key' => '',
                 'progress_status' => 'pending',
             ];
 
@@ -181,7 +184,7 @@ class ExcelService
             $count++;
         }
 
-        return ['success' => true, 'message' => "{$count} lignes assignees avec succes."];
+        return ['success' => true, 'message' => "{$count} lignes assignees avec succes.", 'count' => $count];
     }
 
     public function exportWorkTemplate(): void

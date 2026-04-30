@@ -1,4 +1,8 @@
-<?php $currentUser = auth(); ?>
+<?php
+$currentUser = auth();
+$currentPath = $_GET['route'] ?? parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/';
+$navClass = static fn (string $path): string => $currentPath === $path ? 'active' : '';
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -22,8 +26,9 @@
         a { color: var(--accent); text-decoration: none; }
         .layout { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
         .sidebar { background: #0f2d33; color: white; padding: 24px; }
-        .sidebar a { color: white; display: block; padding: 10px 12px; border-radius: 10px; margin-bottom: 6px; }
+        .sidebar a { color: white; display: block; padding: 10px 12px; border-radius: 10px; margin-bottom: 6px; border-left: 4px solid transparent; }
         .sidebar a:hover { background: rgba(255,255,255,.12); }
+        .sidebar a.active { background: rgba(217,241,239,.16); border-left-color: #83c5be; color: #d9f1ef; font-weight: 700; }
         .content { padding: 24px; }
         .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(29,42,58,.05); }
         .grid { display: grid; gap: 16px; }
@@ -51,6 +56,18 @@
         .bar-row { display: grid; grid-template-columns: 180px 1fr 50px; gap: 10px; align-items: center; font-size: 13px; }
         .bar { height: 14px; border-radius: 999px; background: linear-gradient(90deg, #006d77, #83c5be); }
         .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .badge { display: inline-block; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .badge-ok { background: #e6f7eb; color: var(--ok); }
+        .badge-wait { background: #fff3cd; color: #7a4f01; }
+        .row-done { background: #f0faf5; color: #567064; }
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0; }
+        .info-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #f8fbfa; min-height: 78px; }
+        .info-box span { display: block; font-size: 12px; color: #61717d; font-weight: 700; margin-bottom: 6px; }
+        .info-box strong { display: block; overflow-wrap: anywhere; }
+        .contact-box { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
+        .contact-box span { grid-column: 1 / -1; }
+        .copy-btn { padding: 8px 12px; }
+        .report-entry-form { margin-top: 18px; }
         .login { max-width: 460px; margin: 8vh auto; }
         hr { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
         @media (max-width: 900px) {
@@ -68,21 +85,20 @@
         <aside class="sidebar">
             <h2><?= e(config('app.name')) ?></h2>
             <p><?= e($currentUser['full_name']) ?><br><small><?= e($currentUser['role']) ?></small></p>
-            <?php if (can('view_dashboard')): ?><a href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
-            <?php if (can('view_reports')): ?><a href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
-            <a href="<?= url('/work-items') ?>">Base de travail</a>
+            <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
+            <?php if (can('view_reports')): ?><a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
+            <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>">Base de travail</a>
             <?php if ($currentUser['role'] === 'agent' && can('create_reports')): ?>
-                <a href="<?= url('/reports/create') ?>">Saisir un rapport</a>
+                <a class="<?= $navClass('/reports/create') ?>" href="<?= url('/reports/create') ?>">Saisir un rapport</a>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('import_reports')): ?>
-                <a href="<?= url('/reports/import') ?>">Importer Excel</a>
-                <a href="<?= url('/work-items/import') ?>">Importer base</a>
+                <a class="<?= $navClass('/work-items/import') ?>" href="<?= url('/work-items/import') ?>">Importer base</a>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('manage_users')): ?>
-                <a href="<?= url('/users') ?>">Utilisateurs</a>
+                <a class="<?= $navClass('/users') ?>" href="<?= url('/users') ?>">Utilisateurs</a>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true)): ?>
-                <a href="<?= url('/campaigns') ?>">Campagnes</a>
+                <a class="<?= $navClass('/campaigns') ?>" href="<?= url('/campaigns') ?>">Campagnes</a>
             <?php endif; ?>
             <form method="POST" action="<?= url('/logout') ?>">
                 <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">

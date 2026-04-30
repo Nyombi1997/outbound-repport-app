@@ -28,10 +28,8 @@ return [
         'customer case create to fix issue',
         'ONT Serial Number',
         'Campagne',
-        'Colonne3',
     ],
     'work_item_headers' => [
-        'Customer Key',
         'Customer ID',
         'Customer Name',
         'Service ID',
@@ -46,7 +44,6 @@ return [
         'Status',
     ],
     'work_item_columns' => [
-        'Customer Key' => 'customer_key',
         'Customer ID' => 'customer_id',
         'Customer Name' => 'customer_name',
         'Service ID' => 'service_id',

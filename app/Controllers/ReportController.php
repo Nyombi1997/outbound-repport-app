@@ -52,13 +52,26 @@ class ReportController extends Controller
             exit('Base introuvable');
         }
 
+        $selectedCampaign = trim($_GET['campaign'] ?? ($workItem['campaign'] ?? ''));
+        $workItems = [];
+        if (!$workItem) {
+            $workItems = (new WorkItem())->filter([
+                'agent_user_id' => auth()['id'],
+                'progress_status' => '',
+                'campaign' => $selectedCampaign,
+            ], auth());
+        }
+
         $this->view('reports/form', [
             'report' => null,
             'workItem' => $workItem,
+            'workItems' => $workItems,
+            'selectedCampaign' => $selectedCampaign,
             'callStatuses' => $lookup->all('call_status'),
             'reasonCategories' => $lookup->all('reason_category'),
             'reasonTypes' => $lookup->groupedReasonTypes(),
             'campaigns' => $lookup->all('campaign'),
+            'channels' => $lookup->all('channel'),
         ]);
     }
 
@@ -71,20 +84,27 @@ class ReportController extends Controller
             exit('Acces reserve aux utilisateurs simples');
         }
 
-        $payload = $this->reportPayload();
+        $workItem = !empty($_POST['work_item_id']) ? (new WorkItem())->find((int) $_POST['work_item_id']) : null;
+        if (!$workItem || (int) $workItem['assigned_user_id'] !== (int) auth()['id']) {
+            http_response_code(404);
+            exit('Base introuvable');
+        }
+
+        if (($workItem['progress_status'] ?? '') === 'completed') {
+            flash('error', 'Cette ligne a deja un rapport.');
+            $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
+        }
+
+        $payload = $this->reportPayload($workItem);
         $payload['agent_user_id'] = auth()['id'];
         $payload['source'] = 'manual';
-        if (!empty($_POST['work_item_id'])) {
-            $payload['work_item_id'] = (int) $_POST['work_item_id'];
-        }
+        $payload['work_item_id'] = (int) $workItem['id'];
 
         (new Report())->create($payload);
-        if (!empty($payload['work_item_id'])) {
-            (new WorkItem())->markCompleted((int) $payload['work_item_id']);
-        }
+        (new WorkItem())->markCompleted((int) $payload['work_item_id']);
 
         flash('success', 'Rapport enregistre avec succes.');
-        $this->redirect('/reports');
+        $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
     }
 
     public function edit(): void
@@ -105,6 +125,7 @@ class ReportController extends Controller
             'reasonCategories' => $lookup->all('reason_category'),
             'reasonTypes' => $lookup->groupedReasonTypes(),
             'campaigns' => $lookup->all('campaign'),
+            'channels' => $lookup->all('channel'),
         ]);
     }
 
@@ -174,23 +195,26 @@ class ReportController extends Controller
         (new ExcelService())->export($reports);
     }
 
-    private function reportPayload(): array
+    private function reportPayload(?array $workItem = null): array
     {
-        $callDate = new \DateTime($_POST['call_date']);
+        $callDate = $workItem ? new \DateTime() : new \DateTime($_POST['call_date'] ?? 'now');
+        $monthLabel = $this->frenchMonth((int) $callDate->format('n'));
+        $contact = $workItem ? $this->formatDrcPhone((string) ($workItem['contact_number'] ?? '')) : trim($_POST['contact'] ?? '');
+        $category = $workItem ? trim((string) ($workItem['days_since_last_top_up'] ?? '')) . ' Days' : trim($_POST['category'] ?? '');
 
         return [
             'call_date' => $callDate->format('Y-m-d'),
-            'year' => (int) ($_POST['year'] ?: $callDate->format('Y')),
-            'month_number' => (int) ($_POST['month_number'] ?: $callDate->format('n')),
-            'month_label' => trim($_POST['month_label'] ?? ''),
-            'agent_name' => trim($_POST['agent_name'] ?? auth()['full_name']),
-            'customer_id' => trim($_POST['customer_id'] ?? ''),
-            'customer_name' => trim($_POST['customer_name'] ?? ''),
+            'year' => (int) $callDate->format('Y'),
+            'month_number' => (int) $callDate->format('n'),
+            'month_label' => $monthLabel,
+            'agent_name' => $workItem ? auth()['full_name'] : trim($_POST['agent_name'] ?? auth()['full_name']),
+            'customer_id' => $workItem ? trim((string) ($workItem['customer_id'] ?? '')) : trim($_POST['customer_id'] ?? ''),
+            'customer_name' => $workItem ? trim((string) ($workItem['customer_name'] ?? '')) : trim($_POST['customer_name'] ?? ''),
             'package_name' => trim($_POST['package_name'] ?? ''),
             'area' => trim($_POST['area'] ?? ''),
-            'category' => trim($_POST['category'] ?? ''),
-            'month_code' => trim($_POST['month_code'] ?? ''),
-            'contact' => trim($_POST['contact'] ?? ''),
+            'category' => $category,
+            'month_code' => '',
+            'contact' => $contact,
             'call_status' => trim($_POST['call_status'] ?? ''),
             'channel' => trim($_POST['channel'] ?? ''),
             'customer_gender' => trim($_POST['customer_gender'] ?? ''),
@@ -203,9 +227,46 @@ class ReportController extends Controller
             'reason_type2' => trim($_POST['reason_type2'] ?? ''),
             'owner_name' => trim($_POST['owner_name'] ?? ''),
             'case_reference' => trim($_POST['case_reference'] ?? ''),
-            'ont_serial_number' => trim($_POST['ont_serial_number'] ?? ''),
-            'extra_column_2' => trim($_POST['extra_column_2'] ?? ''),
-            'extra_column_3' => trim($_POST['extra_column_3'] ?? ''),
+            'ont_serial_number' => $workItem ? trim((string) ($workItem['ont_serial_number'] ?? '')) : trim($_POST['ont_serial_number'] ?? ''),
+            'extra_column_2' => $workItem ? trim((string) ($workItem['campaign'] ?? '')) : trim($_POST['extra_column_2'] ?? ''),
         ];
+    }
+
+    private function frenchMonth(int $month): string
+    {
+        $months = [
+            1 => 'janvier',
+            2 => 'fevrier',
+            3 => 'mars',
+            4 => 'avril',
+            5 => 'mai',
+            6 => 'juin',
+            7 => 'juillet',
+            8 => 'aout',
+            9 => 'septembre',
+            10 => 'octobre',
+            11 => 'novembre',
+            12 => 'decembre',
+        ];
+
+        return $months[$month] ?? '';
+    }
+
+    private function formatDrcPhone(string $phone): string
+    {
+        $raw = trim($phone);
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+
+        if (strlen($digits) === 10 && str_starts_with($digits, '0')) {
+            $digits = '243' . substr($digits, 1);
+        } elseif (strlen($digits) === 9 && preg_match('/^(8|9)/', $digits) === 1) {
+            $digits = '243' . $digits;
+        }
+
+        if (strlen($digits) === 12 && str_starts_with($digits, '243')) {
+            return '+243 ' . substr($digits, 3, 3) . ' ' . substr($digits, 6, 3) . ' ' . substr($digits, 9, 3);
+        }
+
+        return $raw;
     }
 }

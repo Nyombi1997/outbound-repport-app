@@ -1,3 +1,21 @@
+<?php
+$formatDrcPhone = static function (?string $phone): string {
+    $raw = trim((string) $phone);
+    $digits = preg_replace('/\D+/', '', $raw) ?? '';
+
+    if (strlen($digits) === 10 && str_starts_with($digits, '0')) {
+        $digits = '243' . substr($digits, 1);
+    } elseif (strlen($digits) === 9 && preg_match('/^(8|9)/', $digits) === 1) {
+        $digits = '243' . $digits;
+    }
+
+    if (strlen($digits) === 12 && str_starts_with($digits, '243')) {
+        return '+243 ' . substr($digits, 3, 3) . ' ' . substr($digits, 6, 3) . ' ' . substr($digits, 9, 3);
+    }
+
+    return $raw;
+};
+?>
 <div class="card">
     <div class="actions" style="justify-content:space-between">
         <div>
@@ -5,7 +23,7 @@
             <p>Total: <?= count($items) ?></p>
         </div>
         <?php if (in_array(auth()['role'], ['admin', 'super_user'], true) && can('import_reports')): ?>
-            <a class="btn" href="<?= url('/work-items/import') ?>">Importer Excel</a>
+            <a class="btn" href="<?= url('/work-items/import') ?>">Importer base</a>
         <?php endif; ?>
     </div>
 
@@ -63,15 +81,15 @@
         </thead>
         <tbody>
             <?php foreach ($items as $item): ?>
-                <tr>
+                <tr class="<?= $item['progress_status'] === 'completed' ? 'row-done' : '' ?>">
                     <td><?= e($item['assigned_agent']) ?></td>
                     <td><?= e($item['campaign']) ?></td>
                     <td><?= e($item['customer_id']) ?></td>
                     <td><?= e($item['customer_name']) ?></td>
-                    <td><?= e($item['contact_number']) ?></td>
+                    <td><?= e($formatDrcPhone($item['contact_number'])) ?></td>
                     <td><?= e($item['customer_address']) ?></td>
                     <td><?= e($item['customer_status']) ?></td>
-                    <td><?= $item['progress_status'] === 'completed' ? 'Termine' : 'En attente' ?></td>
+                    <td><span class="badge <?= $item['progress_status'] === 'completed' ? 'badge-ok' : 'badge-wait' ?>"><?= $item['progress_status'] === 'completed' ? 'Rapport fait' : 'En attente' ?></span></td>
                     <td>
                         <?php if (auth()['role'] === 'agent' && $item['progress_status'] !== 'completed'): ?>
                             <a href="<?= url('/reports/create?work_item_id=' . $item['id']) ?>">Rapport</a>

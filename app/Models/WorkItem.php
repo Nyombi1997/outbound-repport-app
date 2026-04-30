@@ -12,6 +12,10 @@ class WorkItem extends Model
 
     public function create(array $data): void
     {
+        if (array_key_exists('customer_key', $data) && !$this->hasColumn('customer_key')) {
+            unset($data['customer_key']);
+        }
+
         $columns = implode(', ', array_keys($data));
         $placeholders = ':' . implode(', :', array_keys($data));
         $stmt = $this->db()->prepare(
@@ -19,6 +23,27 @@ class WorkItem extends Model
              VALUES ({$placeholders}, NOW(), NOW())"
         );
         $stmt->execute($data);
+    }
+
+    private function hasColumn(string $column): bool
+    {
+        static $columns = [];
+
+        if (isset($columns[$column])) {
+            return $columns[$column];
+        }
+
+        $stmt = $this->db()->prepare(
+            "SELECT COUNT(*)
+             FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE()
+             AND TABLE_NAME = :table
+             AND COLUMN_NAME = :column"
+        );
+        $stmt->execute(['table' => $this->table, 'column' => $column]);
+        $columns[$column] = (int) $stmt->fetchColumn() > 0;
+
+        return $columns[$column];
     }
 
     public function find(int $id): ?array
@@ -31,6 +56,12 @@ class WorkItem extends Model
         );
         $stmt->execute(['id' => $id]);
         return $stmt->fetch() ?: null;
+    }
+
+    public function deleteByCampaign(string $campaign): void
+    {
+        $stmt = $this->db()->prepare("DELETE FROM {$this->table} WHERE campaign = :campaign");
+        $stmt->execute(['campaign' => $campaign]);
     }
 
     public function filter(array $filters, array $user): array

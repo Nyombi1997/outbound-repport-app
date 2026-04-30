@@ -70,22 +70,7 @@ Dans l'interface et dans l'export Excel, cette colonne est affichee comme `Campa
 Si tu veux precharger des campagnes directement en SQL, ajoute seulement des lignes dans `lookups`, par exemple:
 
 
-## SQL necessaire
 
-Pour que la suppression des utilisateurs conserve les rapports, ajoute cette colonne:
-
-
-Pour que la base de travail Excel fonctionne, ajoute cette table et cette colonne:
-
-```sql
-
-```
-
-Si `work_items` existe deja sans campagne, ajoute seulement:
-
-```sql
-
-```
 
 Le systeme utilise ensuite les tables et colonnes deja presentes dans ta structure:
 
@@ -96,6 +81,9 @@ Le systeme utilise ensuite les tables et colonnes deja presentes dans ta structu
 - `work_items` pour stocker les lignes de la base de travail importee depuis Excel.
 - `work_items.campaign` pour lier chaque ligne importee a la campagne du rapport a faire.
 - `reports.work_item_id` pour lier un rapport d'appel a une ligne assignee.
+- `lookups.type = 'channel'` pour les valeurs du select Channel.
+
+La colonne Excel `Customer Key` est volontairement ignoree; `Days Since Last Top Up` reste obligatoire et sert a remplir `Category` avec le suffixe `Days`.
 
 Action obligatoire pour utiliser les campagnes:
 
