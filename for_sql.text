@@ -1,3 +1,0 @@
-
-INSERT INTO lookups (type, value, label, parent_value, created_at, updated_at)
-VALUES ('channel', 'Phone', 'Phone', NULL, NOW(), NOW());
