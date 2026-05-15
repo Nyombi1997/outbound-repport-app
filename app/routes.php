@@ -30,6 +30,8 @@ $router->get('/work-items', [WorkItemController::class, 'index'], [AuthMiddlewar
 $router->get('/work-items/import', [WorkItemController::class, 'importForm'], [AuthMiddleware::class]);
 $router->post('/work-items/import', [WorkItemController::class, 'import'], [AuthMiddleware::class]);
 $router->get('/work-items/template', [WorkItemController::class, 'template'], [AuthMiddleware::class]);
+$router->post('/work-items/delete', [WorkItemController::class, 'delete'], [AuthMiddleware::class]);
+$router->post('/work-items/delete-filtered', [WorkItemController::class, 'deleteFiltered'], [AuthMiddleware::class]);
 
 $router->get('/users', [UserController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/users/create', [UserController::class, 'create'], [AuthMiddleware::class]);
@@ -45,3 +47,4 @@ $router->post('/campaigns/delete', [LookupController::class, 'deleteCampaign'], 
 $router->get('/lookups', [LookupController::class, 'index'], [AuthMiddleware::class]);
 $router->post('/lookups/store', [LookupController::class, 'store'], [AuthMiddleware::class]);
 $router->post('/lookups/update', [LookupController::class, 'update'], [AuthMiddleware::class]);
+$router->post('/lookups/delete', [LookupController::class, 'delete'], [AuthMiddleware::class]);

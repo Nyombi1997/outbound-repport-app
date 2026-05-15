@@ -147,8 +147,24 @@ $automaticFields = [
                 <input type="hidden" name="extra_column_2" value="<?= e($reportData['extra_column_2'] ?? '') ?>">
             <?php endif; ?>
 
-            <div><label>Package</label><input type="text" name="package_name" value="<?= e($reportData['package_name'] ?? '') ?>"></div>
-            <div><label>Area</label><input type="text" name="area" value="<?= e($reportData['area'] ?? '') ?>"></div>
+            <div>
+                <label>Package</label>
+                <select name="package_name">
+                    <option value="">Choisir</option>
+                    <?php foreach ($packages as $package): ?>
+                        <option value="<?= e($package['value']) ?>" <?= ($reportData['package_name'] ?? '') === $package['value'] ? 'selected' : '' ?>><?= e($package['value']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label>Area</label>
+                <select name="area">
+                    <option value="">Choisir</option>
+                    <?php foreach ($areas as $area): ?>
+                        <option value="<?= e($area['value']) ?>" <?= ($reportData['area'] ?? '') === $area['value'] ? 'selected' : '' ?>><?= e($area['value']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div>
                 <label>Status appel</label>
                 <select name="call_status">
@@ -166,10 +182,18 @@ $automaticFields = [
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div><label>Customer gender</label><input type="text" name="customer_gender" value="<?= e($reportData['customer_gender'] ?? '') ?>"></div>
+            <div>
+                <label>Customer gender</label>
+                <select name="customer_gender">
+                    <option value="">Choisir</option>
+                    <?php foreach ($customerGenders as $gender): ?>
+                        <option value="<?= e($gender['value']) ?>" <?= ($reportData['customer_gender'] ?? '') === $gender['value'] ? 'selected' : '' ?>><?= e($gender['value']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div><label>Calls tentative</label><input type="number" name="call_attempts" value="<?= e((string) ($reportData['call_attempts'] ?? 1)) ?>"></div>
             <div><label>Month of churn</label><input type="text" name="month_of_churn" value="<?= e($reportData['month_of_churn'] ?? '') ?>"></div>
-            <div><label>Customer availability</label><input type="text" name="customer_availability" value="<?= e($reportData['customer_availability'] ?? '') ?>"></div>
+            <div><label class="required">Customer availability</label><input type="text" name="customer_availability" value="<?= e($reportData['customer_availability'] ?? '') ?>" required></div>
             <div style="grid-column:1/-1">
                 <label>Feedback client / verbatim</label>
                 <textarea name="customer_feedback"><?= e($reportData['customer_feedback'] ?? '') ?></textarea>
@@ -217,9 +241,29 @@ $automaticFields = [
 
     if (copyButton) {
         copyButton.addEventListener('click', () => {
-            navigator.clipboard.writeText(copyButton.dataset.copy || '');
-            copyButton.textContent = 'Copie';
-            window.setTimeout(() => copyButton.textContent = 'Copier', 1200);
+            const value = copyButton.dataset.copy || '';
+            const done = () => {
+                copyButton.textContent = 'Copie';
+                window.setTimeout(() => copyButton.textContent = 'Copier', 1200);
+            };
+            const fallbackCopy = () => {
+                const textarea = document.createElement('textarea');
+                textarea.value = value;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.focus();
+                textarea.select();
+                document.execCommand('copy');
+                textarea.remove();
+                done();
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(value).then(done).catch(fallbackCopy);
+            } else {
+                fallbackCopy();
+            }
         });
     }
 

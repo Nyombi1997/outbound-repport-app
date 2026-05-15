@@ -51,6 +51,7 @@ composer install
 - Export Excel des rapports filtres
 - Parametrage des campagnes par admin/super utilisateur
 - Parametrage des status/categorie/types par super utilisateur
+- Parametrage de `Package`, `Area` et `Customer gender` par admin/super utilisateur
 
 ## Campagnes
 
@@ -82,8 +83,21 @@ Le systeme utilise ensuite les tables et colonnes deja presentes dans ta structu
 - `work_items.campaign` pour lier chaque ligne importee a la campagne du rapport a faire.
 - `reports.work_item_id` pour lier un rapport d'appel a une ligne assignee.
 - `lookups.type = 'channel'` pour les valeurs du select Channel.
+- `lookups.type = 'package'` pour les valeurs du select Package.
+- `lookups.type = 'area'` pour les valeurs du select Area.
+- `lookups.type = 'customer_gender'` pour les valeurs du select Customer gender.
 
 La colonne Excel `Customer Key` est volontairement ignoree; `Days Since Last Top Up` reste obligatoire et sert a remplir `Category` avec le suffixe `Days`.
+
+Il n'y a pas de nouvelle table obligatoire pour ces listes: ajoute les valeurs depuis `Parametrage` avec un compte admin/super utilisateur, ou en SQL dans `lookups`, par exemple:
+
+```sql
+INSERT INTO lookups (type, value, label, parent_value, created_at, updated_at) VALUES
+('package', 'GPON 10 Mbps', 'GPON 10 Mbps', NULL, NOW(), NOW()),
+('area', 'Kinshasa', 'Kinshasa', NULL, NOW(), NOW()),
+('customer_gender', 'Male', 'Male', NULL, NOW(), NOW()),
+('customer_gender', 'Female', 'Female', NULL, NOW(), NOW());
+```
 
 Action obligatoire pour utiliser les campagnes:
 

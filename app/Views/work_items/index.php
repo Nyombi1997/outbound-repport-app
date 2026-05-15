@@ -22,8 +22,19 @@ $formatDrcPhone = static function (?string $phone): string {
             <h1>Base de travail</h1>
             <p>Total: <?= count($items) ?></p>
         </div>
-        <?php if (in_array(auth()['role'], ['admin', 'super_user'], true) && can('import_reports')): ?>
-            <a class="btn" href="<?= url('/work-items/import') ?>">Importer base</a>
+        <?php if (in_array(auth()['role'], ['admin', 'super_user'], true)): ?>
+            <div class="actions">
+                <?php if (can('import_reports')): ?><a class="btn" href="<?= url('/work-items/import') ?>">Importer base</a><?php endif; ?>
+                <form method="POST" action="<?= url('/work-items/delete-filtered') ?>" onsubmit="return confirm('Supprimer toutes les entrees filtrees et leurs rapports lies ?')">
+                    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+                    <input type="hidden" name="agent_user_id" value="<?= e($filters['agent_user_id']) ?>">
+                    <input type="hidden" name="campaign" value="<?= e($filters['campaign']) ?>">
+                    <input type="hidden" name="progress_status" value="<?= e($filters['progress_status']) ?>">
+                    <input type="hidden" name="created_from" value="<?= e($filters['created_from']) ?>">
+                    <input type="hidden" name="created_to" value="<?= e($filters['created_to']) ?>">
+                    <button type="submit" class="btn-danger">Supprimer la selection</button>
+                </form>
+            </div>
         <?php endif; ?>
     </div>
 
@@ -60,6 +71,14 @@ $formatDrcPhone = static function (?string $phone): string {
                 <option value="completed" <?= $filters['progress_status'] === 'completed' ? 'selected' : '' ?>>Termine</option>
             </select>
         </div>
+        <div>
+            <label>Date debut</label>
+            <input type="date" name="created_from" value="<?= e($filters['created_from']) ?>">
+        </div>
+        <div>
+            <label>Date fin</label>
+            <input type="date" name="created_to" value="<?= e($filters['created_to']) ?>">
+        </div>
         <div style="align-self:end"><button type="submit">Filtrer</button></div>
     </form>
 </div>
@@ -68,7 +87,7 @@ $formatDrcPhone = static function (?string $phone): string {
     <table>
         <thead>
             <tr>
-                <th>Agent</th>
+                <th>Action</th>
                 <th>Campagne</th>
                 <th>Customer ID</th>
                 <th>Customer</th>
@@ -76,13 +95,28 @@ $formatDrcPhone = static function (?string $phone): string {
                 <th>Adresse</th>
                 <th>Status</th>
                 <th>Progression</th>
-                <th>Action</th>
             </tr>
         </thead>
         <tbody>
             <?php foreach ($items as $item): ?>
                 <tr class="<?= $item['progress_status'] === 'completed' ? 'row-done' : '' ?>">
-                    <td><?= e($item['assigned_agent']) ?></td>
+                    <td>
+                        <div class="actions">
+                            <?php if (auth()['role'] === 'agent' && $item['progress_status'] !== 'completed'): ?>
+                                <a class="btn btn-light" href="<?= url('/reports/create?work_item_id=' . $item['id']) ?>">Soumettre Rapport</a>
+                            <?php endif; ?>
+                            <?php if (in_array(auth()['role'], ['admin', 'super_user'], true)): ?>
+                                <form method="POST" action="<?= url('/work-items/delete') ?>" onsubmit="return confirm('Supprimer cette entree et son rapport lie ?')">
+                                    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+                                    <input type="hidden" name="id" value="<?= e((string) $item['id']) ?>">
+                                    <button type="submit" class="btn-danger">Supprimer</button>
+                                </form>
+                            <?php endif; ?>
+                            <?php if ((auth()['role'] !== 'agent' || $item['progress_status'] === 'completed') && !in_array(auth()['role'], ['admin', 'super_user'], true)): ?>
+                                -
+                            <?php endif; ?>
+                        </div>
+                    </td>
                     <td><?= e($item['campaign']) ?></td>
                     <td><?= e($item['customer_id']) ?></td>
                     <td><?= e($item['customer_name']) ?></td>
@@ -90,13 +124,6 @@ $formatDrcPhone = static function (?string $phone): string {
                     <td><?= e($item['customer_address']) ?></td>
                     <td><?= e($item['customer_status']) ?></td>
                     <td><span class="badge <?= $item['progress_status'] === 'completed' ? 'badge-ok' : 'badge-wait' ?>"><?= $item['progress_status'] === 'completed' ? 'Rapport fait' : 'En attente' ?></span></td>
-                    <td>
-                        <?php if (auth()['role'] === 'agent' && $item['progress_status'] !== 'completed'): ?>
-                            <a href="<?= url('/reports/create?work_item_id=' . $item['id']) ?>">Rapport</a>
-                        <?php else: ?>
-                            -
-                        <?php endif; ?>
-                    </td>
                 </tr>
             <?php endforeach; ?>
         </tbody>

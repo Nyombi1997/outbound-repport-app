@@ -64,6 +64,24 @@ class WorkItem extends Model
         $stmt->execute(['campaign' => $campaign]);
     }
 
+    public function deleteOneWithReports(int $id, array $user): int
+    {
+        if (!in_array($user['role'], ['admin', 'super_user'], true)) {
+            return 0;
+        }
+
+        return $this->deleteWithReports(['id' => $id], $user);
+    }
+
+    public function deleteFilteredWithReports(array $filters, array $user): int
+    {
+        if (!in_array($user['role'], ['admin', 'super_user'], true)) {
+            return 0;
+        }
+
+        return $this->deleteWithReports($filters, $user);
+    }
+
     public function filter(array $filters, array $user): array
     {
         [$where, $params] = $this->buildWhere($filters, $user, 'w.');
@@ -133,6 +151,55 @@ class WorkItem extends Model
             $params['campaign'] = $filters['campaign'];
         }
 
+        if (!empty($filters['created_from'])) {
+            $where[] = "DATE({$prefix}created_at) >= :created_from";
+            $params['created_from'] = $filters['created_from'];
+        }
+
+        if (!empty($filters['created_to'])) {
+            $where[] = "DATE({$prefix}created_at) <= :created_to";
+            $params['created_to'] = $filters['created_to'];
+        }
+
+        if (!empty($filters['id'])) {
+            $where[] = "{$prefix}id = :id";
+            $params['id'] = $filters['id'];
+        }
+
         return [$where, $params];
+    }
+
+    private function deleteWithReports(array $filters, array $user): int
+    {
+        [$where, $params] = $this->buildWhere($filters, $user, '');
+        $stmt = $this->db()->prepare(
+            "SELECT id FROM {$this->table} WHERE " . implode(' AND ', $where)
+        );
+        $stmt->execute($params);
+        $ids = array_map('intval', array_column($stmt->fetchAll(), 'id'));
+
+        if (empty($ids)) {
+            return 0;
+        }
+
+        $this->db()->beginTransaction();
+        try {
+            foreach (array_chunk($ids, 500) as $chunk) {
+                $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+
+                $deleteReports = $this->db()->prepare("DELETE FROM reports WHERE work_item_id IN ({$placeholders})");
+                $deleteReports->execute($chunk);
+
+                $deleteItems = $this->db()->prepare("DELETE FROM {$this->table} WHERE id IN ({$placeholders})");
+                $deleteItems->execute($chunk);
+            }
+
+            $this->db()->commit();
+        } catch (\Throwable $exception) {
+            $this->db()->rollBack();
+            throw $exception;
+        }
+
+        return count($ids);
     }
 }

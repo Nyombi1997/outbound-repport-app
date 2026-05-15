@@ -37,6 +37,7 @@ $navClass = static fn (string $path): string => $currentPath === $path ? 'active
         .stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
         .stat { background: var(--accent-soft); border-radius: 14px; padding: 16px; }
         label { display: block; font-size: 14px; margin-bottom: 6px; font-weight: 600; }
+        label.required::after { content: " *"; color: var(--danger); }
         input, select, textarea, button { width: 100%; border-radius: 10px; border: 1px solid var(--line); padding: 11px 12px; font: inherit; }
         textarea { min-height: 110px; resize: vertical; }
         button, .btn { background: var(--accent); color: white; border: none; cursor: pointer; display: inline-block; width: auto; padding: 11px 16px; }
@@ -99,6 +100,7 @@ $navClass = static fn (string $path): string => $currentPath === $path ? 'active
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true)): ?>
                 <a class="<?= $navClass('/campaigns') ?>" href="<?= url('/campaigns') ?>">Campagnes</a>
+                <a class="<?= $navClass('/lookups') ?>" href="<?= url('/lookups') ?>">Parametrage</a>
             <?php endif; ?>
             <form method="POST" action="<?= url('/logout') ?>">
                 <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">

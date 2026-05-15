@@ -104,6 +104,9 @@ class LookupController extends Controller
         $data = [
             'campaigns' => $lookup->all('campaign'),
             'channels' => $lookup->all('channel'),
+            'packages' => $lookup->all('package'),
+            'areas' => $lookup->all('area'),
+            'customerGenders' => $lookup->all('customer_gender'),
             'canManageAllLookups' => auth()['role'] === 'super_user' && can('manage_lookups'),
         ];
 
@@ -160,6 +163,23 @@ class LookupController extends Controller
         $this->redirect('/lookups');
     }
 
+    public function delete(): void
+    {
+        verify_csrf();
+
+        $lookup = new Lookup();
+        $row = $lookup->find((int) ($_POST['id'] ?? 0));
+
+        if (!$row || !$this->canManageLookupType($row['type'])) {
+            http_response_code(403);
+            exit('Acces refuse');
+        }
+
+        $lookup->delete((int) $row['id']);
+        flash('success', 'Element supprime.');
+        $this->redirect('/lookups');
+    }
+
     private function canManageAnyLookup(): bool
     {
         return in_array(auth()['role'], ['admin', 'super_user'], true);
@@ -167,7 +187,7 @@ class LookupController extends Controller
 
     private function canManageLookupType(string $type): bool
     {
-        if (in_array($type, ['campaign', 'channel'], true)) {
+        if (in_array($type, ['campaign', 'channel', 'package', 'area', 'customer_gender'], true)) {
             return $this->canManageAnyLookup();
         }
 

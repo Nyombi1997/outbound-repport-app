@@ -25,6 +25,8 @@ class WorkItemController extends Controller
             'agent_user_id' => $_GET['agent_user_id'] ?? '',
             'progress_status' => $_GET['progress_status'] ?? '',
             'campaign' => $_GET['campaign'] ?? '',
+            'created_from' => $_GET['created_from'] ?? '',
+            'created_to' => $_GET['created_to'] ?? '',
         ];
 
         $this->view('work_items/index', [
@@ -97,5 +99,41 @@ class WorkItemController extends Controller
         }
 
         (new ExcelService())->exportWorkTemplate();
+    }
+
+    public function delete(): void
+    {
+        verify_csrf();
+
+        if (!in_array(auth()['role'], ['admin', 'super_user'], true)) {
+            http_response_code(403);
+            exit('Acces refuse');
+        }
+
+        $deleted = (new WorkItem())->deleteOneWithReports((int) ($_POST['id'] ?? 0), auth());
+        flash($deleted > 0 ? 'success' : 'error', $deleted > 0 ? 'Entree et rapport lie supprimes.' : 'Entree introuvable.');
+        $this->redirect('/work-items');
+    }
+
+    public function deleteFiltered(): void
+    {
+        verify_csrf();
+
+        if (!in_array(auth()['role'], ['admin', 'super_user'], true)) {
+            http_response_code(403);
+            exit('Acces refuse');
+        }
+
+        $filters = [
+            'agent_user_id' => $_POST['agent_user_id'] ?? '',
+            'progress_status' => $_POST['progress_status'] ?? '',
+            'campaign' => $_POST['campaign'] ?? '',
+            'created_from' => $_POST['created_from'] ?? '',
+            'created_to' => $_POST['created_to'] ?? '',
+        ];
+
+        $deleted = (new WorkItem())->deleteFilteredWithReports($filters, auth());
+        flash('success', $deleted . ' entree(s) et rapports lies supprimes.');
+        $this->redirect('/work-items');
     }
 }

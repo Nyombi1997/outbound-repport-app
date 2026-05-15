@@ -72,6 +72,9 @@ class ReportController extends Controller
             'reasonTypes' => $lookup->groupedReasonTypes(),
             'campaigns' => $lookup->all('campaign'),
             'channels' => $lookup->all('channel'),
+            'packages' => $lookup->all('package'),
+            'areas' => $lookup->all('area'),
+            'customerGenders' => $lookup->all('customer_gender'),
         ]);
     }
 
@@ -96,6 +99,11 @@ class ReportController extends Controller
         }
 
         $payload = $this->reportPayload($workItem);
+        if ($payload['customer_availability'] === '') {
+            flash('error', 'Customer availability est obligatoire.');
+            $this->redirect('/reports/create?work_item_id=' . (int) $workItem['id']);
+        }
+
         $payload['agent_user_id'] = auth()['id'];
         $payload['source'] = 'manual';
         $payload['work_item_id'] = (int) $workItem['id'];
@@ -126,6 +134,9 @@ class ReportController extends Controller
             'reasonTypes' => $lookup->groupedReasonTypes(),
             'campaigns' => $lookup->all('campaign'),
             'channels' => $lookup->all('channel'),
+            'packages' => $lookup->all('package'),
+            'areas' => $lookup->all('area'),
+            'customerGenders' => $lookup->all('customer_gender'),
         ]);
     }
 
@@ -142,7 +153,13 @@ class ReportController extends Controller
             exit('Rapport introuvable');
         }
 
-        (new Report())->updateReport($id, $this->reportPayload());
+        $payload = $this->reportPayload();
+        if ($payload['customer_availability'] === '') {
+            flash('error', 'Customer availability est obligatoire.');
+            $this->redirect('/reports/edit?id=' . $id);
+        }
+
+        (new Report())->updateReport($id, $payload);
         flash('success', 'Rapport mis a jour.');
         $this->redirect('/reports');
     }
