@@ -1,0 +1,272 @@
+# RÈGLES DU PROJET - À RESPECTER ABSOLUMENT
+
+* Ne jamais modifier important_pour_coller_dans_php_my_admin.txt
+
+## Format de réponse
+
+* Répondre uniquement avec le résultat final.
+
+* Pas d'explications inutiles.
+
+* Pas de répétitions.
+
+* Pas de texte décoratif.
+
+* Pas de suppositions.
+
+* Pas de fonctionnalités inventées.
+
+* Pas de structures de base de données inventées.
+
+* Pas de routes inventées.
+
+* Pas de variables inventées.
+
+* Pas de tables ni de colonnes inventées.
+
+Si une explication est absolument nécessaire :
+
+* Maximum 3 lignes.
+
+* Soyez direct et technique.
+
+## Qualité du code
+
+* Fournir un code complet, fonctionnel et prêt pour la production.
+
+* Préserver les fonctionnalités existantes.
+
+* Ne jamais altérer les fonctionnalités opérationnelles.
+
+* Respecter l'architecture actuelle du projet.
+
+* Réutiliser la logique existante autant que possible.
+
+* Éviter le code dupliqué.
+
+* Respecter la séparation des responsabilités (MVC).
+
+## Architecture du projet
+
+Type de projet : PHP MVC
+
+Emplacements importants :
+
+* Routeur : `classes/Routeur.php`
+
+* Contrôleurs : `controller/Home.php`
+
+* Fonctions : `fonctions/`
+
+* Vues : `view/`
+
+* Logique de connexion : `view/login*`
+
+* Logique d'inscription : `view/signin*`
+
+* CSS : `asset/css/`
+
+* JavaScript : `asset/js/`
+
+## Règles de base de données
+
+* Ne jamais modifier `model/bdd.php`.
+
+* Utiliser les méthodes d'accès à la base de données existantes.
+
+* Étudier la structure SQL avant de coder.
+
+* Ne jamais supposer l'existence d'une table.
+
+* Ne jamais supposer l'existence d'une colonne.
+
+* Ne jamais créer de requêtes par supposition.
+
+Si une modification de la base de données est nécessaire :
+
+* Ne pas modifier silencieusement le schéma.
+
+* Documenter chaque modification nécessaire dans le fichier README.
+
+* Inclure des instructions SQL prêtes à l'emploi. * Le SQL doit être directement compatible avec phpMyAdmin.
+
+Exemples :
+
+* CREATE TABLE
+* ALTER TABLE
+* CREATE INDEX
+* DROP COLUMN
+* ADD COLUMN
+
+## Règles Frontend
+
+* Le site est en anglais.
+
+* Toutes les interfaces doivent être responsives.
+
+* Compatible mobile-first.
+
+* Conservez le système de design Liquid actuel.
+
+* Les nouveaux composants doivent être visuellement cohérents avec les composants existants.
+
+* N’introduisez pas de nouveau langage de design.
+
+* Évitez les dégradés excessifs.
+
+* Privilégiez les effets de verre/liquide déjà utilisés dans le projet.
+
+* Assurez la cohérence de l’interface utilisateur sur toutes les pages.
+
+## Règles CSS
+
+* Réutilisez les styles du répertoire `asset/css`.
+
+* Évitez les styles conflictuels.
+
+* Évitez le CSS inutile.
+
+* Préservez les performances.
+
+* Préservez l’accessibilité.
+
+* Préservez la réactivité.
+
+## Règles JavaScript
+
+* Stockez le JavaScript dans `asset/js`.
+
+* Utilisez jQuery pour les requêtes AJAX.
+
+* Réutilisez les modèles JavaScript existants.
+
+* N'introduisez pas de frameworks inutiles.
+
+## Notifications et fenêtres modales
+
+* Utilisez SweetAlert lorsque cela est pertinent.
+
+* Suivez le style d'implémentation SweetAlert existant.
+
+## Règles de performance
+
+Préservez toujours :
+
+* Les performances
+* Le référencement (SEO)
+* L'accessibilité
+* La réactivité
+* La sécurité
+* La maintenabilité
+
+Évitez :
+
+* Les requêtes lourdes
+* Les requêtes dupliquées
+* Les boucles inutiles
+* Le rendu DOM inutile
+* Les dépendances inutiles
+
+## Sessions et authentification
+
+* Utilisez les mécanismes de session existants.
+
+* Réutilisez les fonctions d'assistance de session déjà présentes dans `functions/`.
+
+* Ne créez pas de systèmes d'authentification parallèles.
+
+## Règles de documentation
+
+Si vous ajoutez :
+
+* une fonctionnalité
+* un tableau
+* une colonne
+* une route
+* une permission
+* une dépendance
+
+* Documentez-le dans le fichier README.
+
+* Si le fichier README existe déjà :
+
+* Ajoutez la nouvelle documentation.
+
+* Ne supprimez pas la documentation existante.
+
+## Règles de débogage
+
+Ajoutez des commentaires uniquement pour :
+
+* La logique métier complexe
+
+* La logique sensible à la sécurité
+
+* Les flux d'approbation
+
+* La synchronisation de la base de données
+
+* Les points critiques de dépannage
+
+Ne commentez pas le code évident.
+
+## Règles d'encodage (Importantes)
+
+Tous les fichiers doivent être lus et écrits strictement en UTF-8 sans BOM.
+
+N'utilisez jamais :
+
+* PowerShell Get-Content
+
+* Set-Content
+
+* Out-File
+
+* -replace
+
+ni aucune commande susceptible d'enregistrer des fichiers avec l'encodage par défaut de Windows.
+
+Pour les modifications de fichiers :
+
+* Utilisez `apply_patch`
+
+* Ou Python avec `encoding="utf-8"` explicite
+
+Conservez toujours les caractères français :
+
+é à è ù ç œ É À È Ù Ç
+
+Ne générez jamais de texte corrompu, par exemple :
+
+* Ã©
+* Ã¨
+* Ã
+* â€™
+* â€œ
+* â€
+
+Si du texte corrompu est détecté :
+
+* Corrigez-le immédiatement avant l’enregistrement.
+
+Vérifiez l’intégrité de l’encodage avant chaque opération d’écriture.
+
+## Philosophie de développement
+
+* Respectez la logique de programmation existante.
+
+* Ne modifiez que ce qui est nécessaire.
+
+* Privilégiez l’amélioration du code existant à sa réécriture.
+
+* Assurez la stabilité du projet.
+
+* Assurez la maintenabilité du projet.
+
+* Assurez la cohérence du projet.
+
+Objectif principal :
+
+Implémentez exactement ce qui est demandé avec le minimum de modifications nécessaires, tout en préservant l’application existante.
+
+Veuillez vérifier correctement le fichier SQL que j'ai joint, si j'en ai joint un.

@@ -102,14 +102,31 @@ INSERT INTO lookups (type, value, label, parent_value, created_at, updated_at) V
 Action obligatoire pour utiliser les campagnes:
 
 
-Tu peux aussi creer les campagnes directement dans l'application avec un compte `admin` ou `super_user`, depuis le menu `Parametrage`.
+Tu peux aussi creer les campagnes directement dans l'application avec un compte `admin` ou `super_user`, depuis le menu `Campagnes`.
 
 Si plus tard tu veux une structure SQL plus propre, tu peux ajouter une vraie table `campaigns` et une colonne `reports.campaign_id`, mais ce n'est pas necessaire pour que le systeme actuel fonctionne.
+
+## Import Excel clients
+
+Le fichier client Excel attendu peut contenir ces entetes:
+
+```text
+Customer ID | Customer Name | Service ID | GPONPlan | ONTSerial Number | Start Date | Email Address | contactnumber | Address | Last Top Up Expiry | Days Since Last Top Up | Status
+```
+
+L'import de la base de travail utilise la table existante `work_items`, conforme au SQL fourni. Les colonnes inconnues du fichier Excel sont ignorees. Une ligne est ignoree si elle ne contient ni `Customer ID`, ni `Service ID`. Si une ligne existe deja avec le meme `Customer ID` ou le meme `Service ID`, elle est mise a jour au lieu de creer un doublon.
+
+SQL a executer dans phpMyAdmin pour accelerer la recherche des doublons:
+
+```sql
+CREATE INDEX IF NOT EXISTS `idx_work_items_customer_id` ON `work_items` (`customer_id`);
+CREATE INDEX IF NOT EXISTS `idx_work_items_service_id` ON `work_items` (`service_id`);
+```
 
 ## Recommandations
 
 - Deplacer les identifiants SMTP dans des variables d'environnement.
-- Creer au moins une campagne dans `Parametrage` avant que les agents saisissent leurs rapports.
+- Creer au moins une campagne dans `Campagnes` avant que les agents saisissent leurs rapports.
 - Completer toute la liste de `reason_type` dans la table `lookups`.
 - Ajouter pagination, recherche plein texte et journal d'audit.
 

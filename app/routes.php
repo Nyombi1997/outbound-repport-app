@@ -36,6 +36,8 @@ $router->post('/work-items/delete-filtered', [WorkItemController::class, 'delete
 $router->get('/users', [UserController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/users/create', [UserController::class, 'create'], [AuthMiddleware::class]);
 $router->post('/users/store', [UserController::class, 'store'], [AuthMiddleware::class]);
+$router->get('/users/edit', [UserController::class, 'edit'], [AuthMiddleware::class]);
+$router->post('/users/update', [UserController::class, 'update'], [AuthMiddleware::class]);
 $router->post('/users/permissions', [UserController::class, 'updatePermissions'], [AuthMiddleware::class]);
 $router->post('/users/delete', [UserController::class, 'delete'], [AuthMiddleware::class]);
 

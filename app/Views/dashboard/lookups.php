@@ -6,7 +6,6 @@
 <div class="grid grid-3">
     <?php
     $sections = [
-        'Campagnes' => ['type' => 'campaign', 'rows' => $campaigns, 'showParent' => false],
         'Channels' => ['type' => 'channel', 'rows' => $channels, 'showParent' => false],
         'Packages' => ['type' => 'package', 'rows' => $packages, 'showParent' => false],
         'Areas' => ['type' => 'area', 'rows' => $areas, 'showParent' => false],
@@ -34,7 +33,7 @@
                     </div>
                 <?php endif; ?>
                 <div>
-                    <label><?= $meta['type'] === 'campaign' ? 'Nom de la campagne' : 'Valeur' ?></label>
+                    <label>Valeur</label>
                     <input type="text" name="value" required>
                 </div>
                 <div style="margin-top:12px"><button type="submit">Ajouter</button></div>

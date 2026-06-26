@@ -102,7 +102,6 @@ class LookupController extends Controller
 
         $lookup = new Lookup();
         $data = [
-            'campaigns' => $lookup->all('campaign'),
             'channels' => $lookup->all('channel'),
             'packages' => $lookup->all('package'),
             'areas' => $lookup->all('area'),
@@ -187,7 +186,7 @@ class LookupController extends Controller
 
     private function canManageLookupType(string $type): bool
     {
-        if (in_array($type, ['campaign', 'channel', 'package', 'area', 'customer_gender'], true)) {
+        if (in_array($type, ['channel', 'package', 'area', 'customer_gender'], true)) {
             return $this->canManageAnyLookup();
         }
 

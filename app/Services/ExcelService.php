@@ -156,10 +156,15 @@ class ExcelService
 
         $workItem = new \App\Models\WorkItem();
         $columns = config('reporting.work_item_columns');
-        $count = 0;
+        $created = 0;
+        $updated = 0;
+        $ignored = 0;
+        $errors = [];
 
-        foreach (array_slice($rows, 1) as $row) {
+        foreach (array_slice($rows, 1) as $offset => $row) {
+            $lineNumber = $offset + 2;
             if ($this->isEmptyRow($row)) {
+                $ignored++;
                 continue;
             }
 
@@ -180,11 +185,43 @@ class ExcelService
             }
 
             $data['days_since_last_top_up'] = (int) ($data['days_since_last_top_up'] ?: 0);
-            $workItem->create($data);
-            $count++;
+
+            if (($data['customer_id'] ?? '') === '' && ($data['service_id'] ?? '') === '') {
+                $ignored++;
+                $errors[] = "Ligne {$lineNumber}: Customer ID ou Service ID obligatoire.";
+                continue;
+            }
+
+            try {
+                $existing = $workItem->findImportMatch($data['customer_id'] ?? '', $data['service_id'] ?? '');
+                if ($existing) {
+                    $workItem->updateImportData((int) $existing['id'], $data);
+                    $updated++;
+                    continue;
+                }
+
+                $workItem->create($data);
+                $created++;
+            } catch (\Throwable $exception) {
+                $ignored++;
+                $errors[] = "Ligne {$lineNumber}: " . $exception->getMessage();
+            }
         }
 
-        return ['success' => true, 'message' => "{$count} lignes assignees avec succes.", 'count' => $count];
+        $message = "{$created} ligne(s) importee(s), {$updated} mise(s) a jour, {$ignored} ignoree(s).";
+        if ($errors !== []) {
+            $message .= ' Erreurs: ' . implode(' ', array_slice($errors, 0, 5));
+        }
+
+        return [
+            'success' => true,
+            'message' => $message,
+            'count' => $created + $updated,
+            'created' => $created,
+            'updated' => $updated,
+            'ignored' => $ignored,
+            'errors' => $errors,
+        ];
     }
 
     public function exportWorkTemplate(): void

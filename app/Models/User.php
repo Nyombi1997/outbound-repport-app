@@ -95,6 +95,37 @@ class User extends Model
         return $userId;
     }
 
+    public function updateUser(int $userId, array $data): void
+    {
+        $permissions = $data['permissions'] ?? null;
+        unset($data['permissions']);
+
+        $assignments = [
+            'full_name = :full_name',
+            'email = :email',
+            'role = :role',
+            'is_active = :is_active',
+        ];
+
+        if (!empty($data['password_hash'])) {
+            $assignments[] = 'password_hash = :password_hash';
+        } else {
+            unset($data['password_hash']);
+        }
+
+        $data['id'] = $userId;
+        $stmt = $this->db()->prepare(
+            "UPDATE {$this->table}
+             SET " . implode(', ', $assignments) . ", updated_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute($data);
+
+        if (is_array($permissions)) {
+            $this->syncPermissions($userId, $permissions);
+        }
+    }
+
     public function markWelcomeEmailSent(int $userId): void
     {
         $stmt = $this->db()->prepare(

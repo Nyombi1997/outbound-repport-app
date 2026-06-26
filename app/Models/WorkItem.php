@@ -25,6 +25,58 @@ class WorkItem extends Model
         $stmt->execute($data);
     }
 
+    public function findImportMatch(?string $customerId, ?string $serviceId): ?array
+    {
+        $where = [];
+        $params = [];
+
+        if ($customerId !== null && $customerId !== '') {
+            $where[] = 'customer_id = :customer_id';
+            $params['customer_id'] = $customerId;
+        }
+
+        if ($serviceId !== null && $serviceId !== '') {
+            $where[] = 'service_id = :service_id';
+            $params['service_id'] = $serviceId;
+        }
+
+        if ($where === []) {
+            return null;
+        }
+
+        $stmt = $this->db()->prepare(
+            "SELECT *
+             FROM {$this->table}
+             WHERE " . implode(' OR ', $where) . "
+             ORDER BY id DESC
+             LIMIT 1"
+        );
+        $stmt->execute($params);
+        return $stmt->fetch() ?: null;
+    }
+
+    public function updateImportData(int $id, array $data): void
+    {
+        if (array_key_exists('customer_key', $data) && !$this->hasColumn('customer_key')) {
+            unset($data['customer_key']);
+        }
+
+        unset($data['progress_status']);
+
+        $assignments = [];
+        foreach (array_keys($data) as $column) {
+            $assignments[] = "{$column} = :{$column}";
+        }
+
+        $data['id'] = $id;
+        $stmt = $this->db()->prepare(
+            "UPDATE {$this->table}
+             SET " . implode(', ', $assignments) . ", updated_at = NOW()
+             WHERE id = :id"
+        );
+        $stmt->execute($data);
+    }
+
     private function hasColumn(string $column): bool
     {
         static $columns = [];
