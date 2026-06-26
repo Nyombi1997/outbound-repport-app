@@ -11,8 +11,9 @@ class AuthController extends Controller
 {
     public function loginForm(): void
     {
-        if (auth()) {
-            $this->redirect('/dashboard');
+        $user = auth();
+        if ($user) {
+            $this->redirect($user['role'] === 'agent' ? '/work-items' : '/dashboard');
         }
 
         $this->view('auth/login');
@@ -31,7 +32,10 @@ class AuthController extends Controller
 
         clear_old();
         flash('success', 'Connexion reussie.');
-        $this->redirect('/dashboard');
+        flash('success_timer', 500);
+
+        $user = auth();
+        $this->redirect(($user['role'] ?? '') === 'agent' ? '/work-items' : '/dashboard');
     }
 
     public function logout(): void

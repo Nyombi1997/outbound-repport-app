@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Report;
+use App\Models\Lookup;
 use App\Models\User;
 use DateTime;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -155,6 +156,7 @@ class ExcelService
         }
 
         $workItem = new \App\Models\WorkItem();
+        $lookup = new Lookup();
         $columns = config('reporting.work_item_columns');
         $created = 0;
         $updated = 0;
@@ -175,6 +177,7 @@ class ExcelService
                 'source_file' => $sourceFile !== '' ? $sourceFile : basename($filePath),
                 'customer_key' => '',
                 'progress_status' => 'pending',
+                'imported_at' => date('Y-m-d H:i:s'),
             ];
 
             foreach ($columns as $header => $column) {
@@ -185,6 +188,9 @@ class ExcelService
             }
 
             $data['days_since_last_top_up'] = (int) ($data['days_since_last_top_up'] ?: 0);
+            if (!empty($data['gpon_plan'])) {
+                $lookup->createIfMissing('package', (string) $data['gpon_plan']);
+            }
 
             if (($data['customer_id'] ?? '') === '' && ($data['service_id'] ?? '') === '') {
                 $ignored++;

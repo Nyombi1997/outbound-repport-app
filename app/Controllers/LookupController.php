@@ -101,21 +101,19 @@ class LookupController extends Controller
         }
 
         $lookup = new Lookup();
+        $sections = $this->lookupSections();
+        $selectedType = trim($_GET['type'] ?? '');
+        if ($selectedType === '' || !isset($sections[$selectedType]) || !$this->canManageLookupType($selectedType)) {
+            $selectedType = array_key_first(array_filter($sections, fn ($section, $type) => $this->canManageLookupType((string) $type), ARRAY_FILTER_USE_BOTH));
+        }
+
         $data = [
-            'channels' => $lookup->all('channel'),
-            'packages' => $lookup->all('package'),
-            'areas' => $lookup->all('area'),
-            'customerGenders' => $lookup->all('customer_gender'),
+            'sections' => $sections,
+            'selectedType' => $selectedType,
+            'selectedRows' => $selectedType ? $lookup->all($selectedType) : [],
+            'reasonCategories' => $lookup->all('reason_category'),
             'canManageAllLookups' => auth()['role'] === 'super_user' && can('manage_lookups'),
         ];
-
-        if ($data['canManageAllLookups']) {
-            $data += [
-                'callStatuses' => $lookup->all('call_status'),
-                'reasonCategories' => $lookup->all('reason_category'),
-                'reasonTypes' => $lookup->all('reason_type'),
-            ];
-        }
 
         $this->view('dashboard/lookups', $data);
     }
@@ -132,12 +130,12 @@ class LookupController extends Controller
         $value = trim($_POST['value'] ?? '');
         if ($value === '') {
             flash('error', 'Veuillez saisir une valeur.');
-            $this->redirect('/lookups');
+            $this->redirect('/lookups?type=' . urlencode($type));
         }
 
-        (new Lookup())->create($type, $value, trim($_POST['parent_value'] ?? '') ?: null);
-        flash('success', 'Element ajoute.');
-        $this->redirect('/lookups');
+        $created = (new Lookup())->createIfMissing($type, $value, trim($_POST['parent_value'] ?? '') ?: null);
+        flash($created ? 'success' : 'error', $created ? 'Element ajoute.' : 'Cet element existe deja.');
+        $this->redirect('/lookups?type=' . urlencode($type));
     }
 
     public function update(): void
@@ -154,12 +152,18 @@ class LookupController extends Controller
         $value = trim($_POST['value'] ?? '');
         if ($value === '') {
             flash('error', 'Veuillez saisir une valeur.');
-            $this->redirect('/lookups');
+            $this->redirect('/lookups?type=' . urlencode($row['type']));
+        }
+
+        $existing = $lookup->findByTypeValue($row['type'], $value);
+        if ($existing && (int) $existing['id'] !== (int) $row['id']) {
+            flash('error', 'Cet element existe deja.');
+            $this->redirect('/lookups?type=' . urlencode($row['type']));
         }
 
         $lookup->update((int) $row['id'], $value, trim($_POST['parent_value'] ?? '') ?: null);
         flash('success', 'Element mis a jour.');
-        $this->redirect('/lookups');
+        $this->redirect('/lookups?type=' . urlencode($row['type']));
     }
 
     public function delete(): void
@@ -176,7 +180,27 @@ class LookupController extends Controller
 
         $lookup->delete((int) $row['id']);
         flash('success', 'Element supprime.');
-        $this->redirect('/lookups');
+        $this->redirect('/lookups?type=' . urlencode($row['type']));
+    }
+
+    private function lookupSections(): array
+    {
+        $sections = [
+            'channel' => ['title' => 'Channels', 'showParent' => false],
+            'package' => ['title' => 'Packages', 'showParent' => false],
+            'area' => ['title' => 'Areas', 'showParent' => false],
+            'customer_gender' => ['title' => 'Customer gender', 'showParent' => false],
+            'customer_availability' => ['title' => 'Customer Availability', 'showParent' => false],
+            'call_status' => ['title' => "Status d'appel", 'showParent' => false],
+            'reason_category' => ['title' => 'Raisons par categorie', 'showParent' => false],
+            'reason_type' => ['title' => 'Types de raison', 'showParent' => true],
+        ];
+
+        if (!(auth()['role'] === 'super_user' && can('manage_lookups'))) {
+            unset($sections['call_status'], $sections['reason_category'], $sections['reason_type']);
+        }
+
+        return $sections;
     }
 
     private function canManageAnyLookup(): bool
@@ -186,7 +210,7 @@ class LookupController extends Controller
 
     private function canManageLookupType(string $type): bool
     {
-        if (in_array($type, ['channel', 'package', 'area', 'customer_gender'], true)) {
+        if (in_array($type, ['channel', 'package', 'area', 'customer_gender', 'customer_availability'], true)) {
             return $this->canManageAnyLookup();
         }
 

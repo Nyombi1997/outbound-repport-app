@@ -40,6 +40,7 @@ if (!$report && !empty($workItem)) {
         'agent_name' => auth()['full_name'],
         'customer_id' => $workItem['customer_id'] ?? '',
         'customer_name' => $workItem['customer_name'] ?? '',
+        'package_name' => $workItem['gpon_plan'] ?? '',
         'category' => trim((string) ($workItem['days_since_last_top_up'] ?? '')) . ' Days',
         'contact' => $formatDrcPhone($workItem['contact_number'] ?? ''),
         'ont_serial_number' => $workItem['ont_serial_number'] ?? '',
@@ -193,7 +194,17 @@ $automaticFields = [
             </div>
             <div><label>Calls tentative</label><input type="number" name="call_attempts" value="<?= e((string) ($reportData['call_attempts'] ?? 1)) ?>"></div>
             <div><label>Month of churn</label><input type="text" name="month_of_churn" value="<?= e($reportData['month_of_churn'] ?? '') ?>"></div>
-            <div><label class="required">Customer availability</label><input type="text" name="customer_availability" value="<?= e($reportData['customer_availability'] ?? '') ?>" required></div>
+            <div>
+                <label class="required">Customer availability</label>
+                <select name="customer_availability" required>
+                    <option value="">Choisir</option>
+                    <?php foreach ($customerAvailabilities as $availability): ?>
+                        <option value="<?= e($availability['value']) ?>" <?= ($reportData['customer_availability'] ?? '') === $availability['value'] ? 'selected' : '' ?>>
+                            <?= e($availability['value']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div style="grid-column:1/-1">
                 <label>Feedback client / verbatim</label>
                 <textarea name="customer_feedback"><?= e($reportData['customer_feedback'] ?? '') ?></textarea>

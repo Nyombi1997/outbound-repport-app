@@ -1,62 +1,66 @@
 <div class="card">
     <h1>Parametrage des listes</h1>
-    <p>Les admins et le super utilisateur peuvent ajouter, modifier ou supprimer les listes utilisees dans les formulaires.</p>
+    <p>Choisis une liste, puis ajoute, modifie ou supprime ses valeurs.</p>
+    <div class="lookup-links">
+        <?php foreach ($sections as $type => $section): ?>
+            <a class="<?= $selectedType === $type ? 'active' : '' ?>" href="<?= url('/lookups?type=' . urlencode($type)) ?>">
+                <?= e($section['title']) ?>
+            </a>
+        <?php endforeach; ?>
+    </div>
 </div>
 
-<div class="grid grid-3">
-    <?php
-    $sections = [
-        'Channels' => ['type' => 'channel', 'rows' => $channels, 'showParent' => false],
-        'Packages' => ['type' => 'package', 'rows' => $packages, 'showParent' => false],
-        'Areas' => ['type' => 'area', 'rows' => $areas, 'showParent' => false],
-        'Customer gender' => ['type' => 'customer_gender', 'rows' => $customerGenders, 'showParent' => false],
-    ];
-
-    if ($canManageAllLookups) {
-        $sections += [
-            "Status d'appel" => ['type' => 'call_status', 'rows' => $callStatuses, 'showParent' => false],
-            'Raisons par categorie' => ['type' => 'reason_category', 'rows' => $reasonCategories, 'showParent' => false],
-            'Types de raison' => ['type' => 'reason_type', 'rows' => $reasonTypes, 'showParent' => true],
-        ];
-    }
-    ?>
-    <?php foreach ($sections as $title => $meta): ?>
-        <div class="card">
-            <h2><?= e($title) ?></h2>
-            <form method="POST" action="<?= url('/lookups/store') ?>">
-                <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-                <input type="hidden" name="type" value="<?= e($meta['type']) ?>">
-                <?php if ($meta['showParent']): ?>
-                    <div>
-                        <label>Parent (categorie)</label>
-                        <input type="text" name="parent_value">
-                    </div>
-                <?php endif; ?>
+<?php if ($selectedType): ?>
+    <?php $section = $sections[$selectedType]; ?>
+    <div class="card">
+        <h2><?= e($section['title']) ?></h2>
+        <form method="POST" action="<?= url('/lookups/store') ?>" class="grid grid-3">
+            <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+            <input type="hidden" name="type" value="<?= e($selectedType) ?>">
+            <?php if ($section['showParent']): ?>
                 <div>
-                    <label>Valeur</label>
-                    <input type="text" name="value" required>
+                    <label>Parent / Categorie</label>
+                    <select name="parent_value">
+                        <option value="">Choisir une categorie</option>
+                        <?php foreach ($reasonCategories as $category): ?>
+                            <option value="<?= e($category['value']) ?>"><?= e($category['value']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
-                <div style="margin-top:12px"><button type="submit">Ajouter</button></div>
-            </form>
-            <hr>
-            <?php foreach ($meta['rows'] as $row): ?>
-                <div class="actions" style="margin-bottom:10px">
-                    <form method="POST" action="<?= url('/lookups/update') ?>" class="actions">
-                        <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-                        <input type="hidden" name="id" value="<?= e((string) $row['id']) ?>">
-                        <?php if ($meta['showParent']): ?>
-                            <input type="text" name="parent_value" value="<?= e($row['parent_value']) ?>">
-                        <?php endif; ?>
-                        <input type="text" name="value" value="<?= e($row['value']) ?>">
-                        <button type="submit">Modifier</button>
-                    </form>
-                    <form method="POST" action="<?= url('/lookups/delete') ?>" onsubmit="return confirm('Supprimer cet element ?')">
-                        <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-                        <input type="hidden" name="id" value="<?= e((string) $row['id']) ?>">
-                        <button type="submit" class="btn-secondary">Supprimer</button>
-                    </form>
-                </div>
-            <?php endforeach; ?>
-        </div>
-    <?php endforeach; ?>
-</div>
+            <?php endif; ?>
+            <div>
+                <label>Valeur</label>
+                <input type="text" name="value" required>
+            </div>
+            <div style="align-self:end"><button type="submit">Ajouter</button></div>
+        </form>
+    </div>
+
+    <div class="card">
+        <?php foreach ($selectedRows as $row): ?>
+            <div class="actions" style="margin-bottom:10px">
+                <form method="POST" action="<?= url('/lookups/update') ?>" class="actions">
+                    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+                    <input type="hidden" name="id" value="<?= e((string) $row['id']) ?>">
+                    <?php if ($section['showParent']): ?>
+                        <select name="parent_value">
+                            <option value="">Choisir une categorie</option>
+                            <?php foreach ($reasonCategories as $category): ?>
+                                <option value="<?= e($category['value']) ?>" <?= (string) $row['parent_value'] === (string) $category['value'] ? 'selected' : '' ?>>
+                                    <?= e($category['value']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+                    <input type="text" name="value" value="<?= e($row['value']) ?>" required>
+                    <button type="submit">Modifier</button>
+                </form>
+                <form method="POST" action="<?= url('/lookups/delete') ?>" onsubmit="return confirm('Supprimer cet element ?')">
+                    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+                    <input type="hidden" name="id" value="<?= e((string) $row['id']) ?>">
+                    <button type="submit" class="btn-secondary">Supprimer</button>
+                </form>
+            </div>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>

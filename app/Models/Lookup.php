@@ -22,6 +22,17 @@ class Lookup extends Model
         return $stmt->fetchAll();
     }
 
+    public function findByTypeValue(string $type, string $value): ?array
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT * FROM lookups
+             WHERE type = :type AND LOWER(value) = LOWER(:value)
+             LIMIT 1"
+        );
+        $stmt->execute(['type' => $type, 'value' => $value]);
+        return $stmt->fetch() ?: null;
+    }
+
     public function groupedReasonTypes(): array
     {
         $rows = $this->db()->query("SELECT * FROM lookups WHERE type = 'reason_type' ORDER BY parent_value, label")->fetchAll();
@@ -44,6 +55,17 @@ class Lookup extends Model
             'label' => $value,
             'parent_value' => $parent,
         ]);
+    }
+
+    public function createIfMissing(string $type, string $value, ?string $parent = null): bool
+    {
+        $value = trim($value);
+        if ($value === '' || $this->findByTypeValue($type, $value)) {
+            return false;
+        }
+
+        $this->create($type, $value, $parent);
+        return true;
     }
 
     public function update(int $id, string $value, ?string $parent = null): void

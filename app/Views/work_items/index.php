@@ -94,6 +94,7 @@ $formatDrcPhone = static function (?string $phone): string {
                 <th>Contact</th>
                 <th>Adresse</th>
                 <th>Status</th>
+                <th>Date importation</th>
                 <th>Progression</th>
             </tr>
         </thead>
@@ -123,6 +124,7 @@ $formatDrcPhone = static function (?string $phone): string {
                     <td><?= e($formatDrcPhone($item['contact_number'])) ?></td>
                     <td><?= e($item['customer_address']) ?></td>
                     <td><?= e($item['customer_status']) ?></td>
+                    <td><?= e($item['imported_at'] ?? $item['created_at'] ?? '') ?></td>
                     <td><span class="badge <?= $item['progress_status'] === 'completed' ? 'badge-ok' : 'badge-wait' ?>"><?= $item['progress_status'] === 'completed' ? 'Rapport fait' : 'En attente' ?></span></td>
                 </tr>
             <?php endforeach; ?>

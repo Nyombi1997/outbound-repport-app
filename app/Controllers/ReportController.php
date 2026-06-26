@@ -30,11 +30,18 @@ class ReportController extends Controller
         ];
 
         $lookup = new Lookup();
+        $workItemModel = new WorkItem();
         $this->view('reports/index', [
             'reports' => (new Report())->filter($filters, $user),
             'filters' => $filters,
             'users' => (new User())->allVisibleFor($user),
             'campaigns' => $lookup->all('campaign'),
+            'assignmentSummary' => !empty($filters['agent_user_id']) || $user['role'] === 'agent'
+                ? $workItemModel->assignmentSummary([
+                    'agent_user_id' => $filters['agent_user_id'] ?: $user['id'],
+                    'campaign' => $filters['campaign'],
+                ], $user)
+                : null,
         ]);
     }
 
@@ -75,6 +82,7 @@ class ReportController extends Controller
             'packages' => $lookup->all('package'),
             'areas' => $lookup->all('area'),
             'customerGenders' => $lookup->all('customer_gender'),
+            'customerAvailabilities' => $lookup->all('customer_availability'),
         ]);
     }
 
@@ -137,6 +145,7 @@ class ReportController extends Controller
             'packages' => $lookup->all('package'),
             'areas' => $lookup->all('area'),
             'customerGenders' => $lookup->all('customer_gender'),
+            'customerAvailabilities' => $lookup->all('customer_availability'),
         ]);
     }
 

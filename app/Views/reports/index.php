@@ -5,9 +5,6 @@
             <p>Total: <?= count($reports) ?></p>
         </div>
         <div class="actions">
-            <?php if (auth()['role'] === 'agent'): ?>
-                <a class="btn" href="<?= url('/reports/create') ?>">Nouveau rapport</a>
-            <?php endif; ?>
             <a class="btn btn-light" href="<?= url('/reports/export?' . http_build_query($filters)) ?>">Exporter Excel</a>
         </div>
     </div>
@@ -52,6 +49,53 @@
         <div style="align-self:end"><button type="submit">Appliquer</button></div>
     </form>
 </div>
+
+<?php if (!empty($assignmentSummary)): ?>
+    <?php
+    $selectedAgentName = auth()['role'] === 'agent' ? auth()['full_name'] : '';
+    if ($selectedAgentName === '') {
+        foreach ($users as $item) {
+            if ((string) $filters['agent_user_id'] === (string) $item['id']) {
+                $selectedAgentName = $item['full_name'];
+                break;
+            }
+        }
+    }
+    ?>
+    <div class="card">
+        <h2>Filtre agent applique</h2>
+        <div class="info-grid">
+            <div class="info-box">
+                <span>Agent</span>
+                <strong><?= e($selectedAgentName ?: 'Tous') ?></strong>
+            </div>
+            <div class="info-box">
+                <span>Campagne</span>
+                <strong><?= e($filters['campaign'] ?: 'Toutes') ?></strong>
+            </div>
+            <div class="info-box">
+                <span>Donnees assignees</span>
+                <strong><?= e((string) $assignmentSummary['total']) ?></strong>
+            </div>
+            <div class="info-box">
+                <span>Premiere importation</span>
+                <strong><?= e($assignmentSummary['first_imported_at'] ?: '-') ?></strong>
+            </div>
+            <div class="info-box">
+                <span>Derniere importation</span>
+                <strong><?= e($assignmentSummary['last_imported_at'] ?: '-') ?></strong>
+            </div>
+            <div class="info-box">
+                <span>Premiere soumission</span>
+                <strong><?= e($assignmentSummary['first_submitted_at'] ?: '-') ?></strong>
+            </div>
+            <div class="info-box">
+                <span>Derniere soumission</span>
+                <strong><?= e($assignmentSummary['last_submitted_at'] ?: '-') ?></strong>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 
 <div class="card table-wrap">
     <table>

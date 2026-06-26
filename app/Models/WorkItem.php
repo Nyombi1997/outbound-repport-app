@@ -12,9 +12,7 @@ class WorkItem extends Model
 
     public function create(array $data): void
     {
-        if (array_key_exists('customer_key', $data) && !$this->hasColumn('customer_key')) {
-            unset($data['customer_key']);
-        }
+        $data = $this->onlyExistingColumns($data);
 
         $columns = implode(', ', array_keys($data));
         $placeholders = ':' . implode(', :', array_keys($data));
@@ -57,11 +55,8 @@ class WorkItem extends Model
 
     public function updateImportData(int $id, array $data): void
     {
-        if (array_key_exists('customer_key', $data) && !$this->hasColumn('customer_key')) {
-            unset($data['customer_key']);
-        }
-
         unset($data['progress_status']);
+        $data = $this->onlyExistingColumns($data);
 
         $assignments = [];
         foreach (array_keys($data) as $column) {
@@ -75,6 +70,17 @@ class WorkItem extends Model
              WHERE id = :id"
         );
         $stmt->execute($data);
+    }
+
+    private function onlyExistingColumns(array $data): array
+    {
+        foreach (array_keys($data) as $column) {
+            if (!$this->hasColumn($column)) {
+                unset($data[$column]);
+            }
+        }
+
+        return $data;
     }
 
     private function hasColumn(string $column): bool
@@ -146,6 +152,31 @@ class WorkItem extends Model
         );
         $stmt->execute($params);
         return $stmt->fetchAll();
+    }
+
+    public function assignmentSummary(array $filters, array $user): array
+    {
+        [$where, $params] = $this->buildWhere($filters, $user, 'w.');
+        $importDateField = $this->hasColumn('imported_at') ? 'w.imported_at' : 'w.created_at';
+        $stmt = $this->db()->prepare(
+            "SELECT COUNT(w.id) AS total,
+                    MIN({$importDateField}) AS first_imported_at,
+                    MAX({$importDateField}) AS last_imported_at,
+                    MIN(w.completed_at) AS first_submitted_at,
+                    MAX(w.completed_at) AS last_submitted_at
+             FROM {$this->table} w
+             WHERE " . implode(' AND ', $where)
+        );
+        $stmt->execute($params);
+        $row = $stmt->fetch() ?: [];
+
+        return [
+            'total' => (int) ($row['total'] ?? 0),
+            'first_imported_at' => $row['first_imported_at'] ?? null,
+            'last_imported_at' => $row['last_imported_at'] ?? null,
+            'first_submitted_at' => $row['first_submitted_at'] ?? null,
+            'last_submitted_at' => $row['last_submitted_at'] ?? null,
+        ];
     }
 
     public function markCompleted(int $id): void

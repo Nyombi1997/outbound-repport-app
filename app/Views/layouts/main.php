@@ -2,6 +2,10 @@
 $currentUser = auth();
 $currentPath = $_GET['route'] ?? parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/';
 $navClass = static fn (string $path): string => $currentPath === $path ? 'active' : '';
+$scriptDir = dirname(str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? ''));
+$scriptDir = in_array($scriptDir, ['.', '/'], true) ? '' : $scriptDir;
+$scriptFile = str_replace('\\', '/', $_SERVER['SCRIPT_FILENAME'] ?? '');
+$assetBase = str_ends_with($scriptFile, '/public/index.php') ? $scriptDir : rtrim($scriptDir, '/') . '/public';
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -44,7 +48,8 @@ $navClass = static fn (string $path): string => $currentPath === $path ? 'active
         .btn-secondary { background: #465a69; }
         .btn-light { background: #eaf5f4; color: #0f2d33; }
         .btn-danger { background: var(--danger); color: white; }
-        .password-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+        .password-row, .password-field { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+        .password-toggle { min-width: 48px; padding-left: 12px; padding-right: 12px; }
         .checkbox-line { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 400; }
         .checkbox-line input { width: auto; }
         .table-wrap { overflow: auto; }
@@ -70,13 +75,20 @@ $navClass = static fn (string $path): string => $currentPath === $path ? 'active
         .copy-btn { padding: 8px 12px; }
         .report-entry-form { margin-top: 18px; }
         .login { max-width: 460px; margin: 8vh auto; }
+        .lookup-links { display: flex; gap: 10px; flex-wrap: wrap; }
+        .lookup-links a { background: #eaf5f4; color: #0f2d33; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-weight: 700; }
+        .lookup-links a.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .loading-overlay { position: fixed; inset: 0; z-index: 9999; display: none; place-items: center; background: rgba(15,45,51,.38); }
+        .loading-overlay.is-visible { display: grid; }
+        .loading-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; color: var(--ink); box-shadow: 0 18px 50px rgba(29,42,58,.18); font-weight: 700; }
         hr { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
         @media (max-width: 900px) {
             .layout { grid-template-columns: 1fr; }
             .sidebar { padding-bottom: 10px; }
             .bar-row { grid-template-columns: 1fr; }
-            .password-row { grid-template-columns: 1fr; }
+            .password-row, .password-field { grid-template-columns: 1fr auto; }
             button, .btn { width: 100%; text-align: center; }
+            .password-toggle { width: auto; }
         }
     </style>
 </head>
@@ -86,11 +98,16 @@ $navClass = static fn (string $path): string => $currentPath === $path ? 'active
         <aside class="sidebar">
             <h2><?= e(config('app.name')) ?></h2>
             <p><?= e($currentUser['full_name']) ?><br><small><?= e($currentUser['role']) ?></small></p>
-            <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
-            <?php if (can('view_reports')): ?><a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
-            <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>">Base de travail</a>
-            <?php if ($currentUser['role'] === 'agent' && can('create_reports')): ?>
-                <a class="<?= $navClass('/reports/create') ?>" href="<?= url('/reports/create') ?>">Saisir un rapport</a>
+            <?php if ($currentUser['role'] === 'agent'): ?>
+                <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>">Base de travail</a>
+                <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
+                <?php if (can('view_reports')): ?><a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
+            <?php else: ?>
+                <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
+                <?php if (can('view_reports')): ?><a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
+                <?php if ($currentUser['role'] !== 'super_user'): ?>
+                    <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>">Base de travail</a>
+                <?php endif; ?>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('import_reports')): ?>
                 <a class="<?= $navClass('/work-items/import') ?>" href="<?= url('/work-items/import') ?>">Importer base</a>
@@ -108,7 +125,7 @@ $navClass = static fn (string $path): string => $currentPath === $path ? 'active
             </form>
         </aside>
         <main class="content">
-            <?php $successMessage = flash('success'); $errorMessage = flash('error'); ?>
+            <?php $successMessage = flash('success'); $errorMessage = flash('error'); $successTimer = flash('success_timer'); ?>
             <?php if ($successMessage): ?><div class="flash success"><?= e($successMessage) ?></div><?php endif; ?>
             <?php if ($errorMessage): ?><div class="flash error"><?= e($errorMessage) ?></div><?php endif; ?>
             <?php require $viewFile; ?>
@@ -116,7 +133,7 @@ $navClass = static fn (string $path): string => $currentPath === $path ? 'active
     </div>
 <?php else: ?>
     <main class="content">
-        <?php $successMessage = flash('success'); $errorMessage = flash('error'); ?>
+        <?php $successMessage = flash('success'); $errorMessage = flash('error'); $successTimer = flash('success_timer'); ?>
         <?php if ($successMessage): ?><div class="flash success"><?= e($successMessage) ?></div><?php endif; ?>
         <?php if ($errorMessage): ?><div class="flash error"><?= e($errorMessage) ?></div><?php endif; ?>
         <?php require $viewFile; ?>
@@ -128,10 +145,16 @@ if (window.Swal) {
     Swal.fire({
         icon: <?= json_encode(!empty($errorMessage) ? 'error' : 'success') ?>,
         text: <?= json_encode($errorMessage ?: $successMessage) ?>,
-        confirmButtonColor: '#006d77'
+        confirmButtonColor: '#006d77',
+        timer: <?= json_encode(!empty($errorMessage) ? null : $successTimer) ?>,
+        showConfirmButton: <?= json_encode(!empty($errorMessage) || empty($successTimer)) ?>
     });
 }
 </script>
 <?php endif; ?>
+<div class="loading-overlay" id="loadingOverlay" aria-live="polite" aria-hidden="true">
+    <div class="loading-box">Traitement en cours...</div>
+</div>
+<script src="<?= e(rtrim($assetBase, '/') . '/js/app.js') ?>"></script>
 </body>
 </html>
