@@ -45,7 +45,12 @@ if (!$report && !empty($workItem)) {
         'contact' => $formatDrcPhone($workItem['contact_number'] ?? ''),
         'ont_serial_number' => $workItem['ont_serial_number'] ?? '',
         'extra_column_2' => $workItem['campaign'] ?? '',
+        'extra_column_3' => $workItem['customer_address'] ?? '',
     ];
+}
+
+if (!empty($reportData['work_item_customer_address']) && empty($reportData['extra_column_3'])) {
+    $reportData['extra_column_3'] = $reportData['work_item_customer_address'];
 }
 
 $automaticFields = [
@@ -56,6 +61,7 @@ $automaticFields = [
     'Agent Name' => $reportData['agent_name'] ?? auth()['full_name'],
     'Customer ID' => $reportData['customer_id'] ?? '',
     'Customer Name' => $reportData['customer_name'] ?? '',
+    'Address' => $reportData['extra_column_3'] ?? '',
     'Category' => $reportData['category'] ?? '',
     'ONT serial number' => $reportData['ont_serial_number'] ?? '',
 ];
@@ -146,6 +152,7 @@ $automaticFields = [
                 <input type="hidden" name="contact" value="<?= e($reportData['contact'] ?? '') ?>">
                 <input type="hidden" name="ont_serial_number" value="<?= e($reportData['ont_serial_number'] ?? '') ?>">
                 <input type="hidden" name="extra_column_2" value="<?= e($reportData['extra_column_2'] ?? '') ?>">
+                <input type="hidden" name="extra_column_3" value="<?= e($reportData['extra_column_3'] ?? '') ?>">
             <?php endif; ?>
 
             <div>
@@ -193,18 +200,6 @@ $automaticFields = [
                 </select>
             </div>
             <div><label>Calls tentative</label><input type="number" name="call_attempts" value="<?= e((string) ($reportData['call_attempts'] ?? 1)) ?>"></div>
-            <div><label>Month of churn</label><input type="text" name="month_of_churn" value="<?= e($reportData['month_of_churn'] ?? '') ?>"></div>
-            <div>
-                <label class="required">Customer availability</label>
-                <select name="customer_availability" required>
-                    <option value="">Choisir</option>
-                    <?php foreach ($customerAvailabilities as $availability): ?>
-                        <option value="<?= e($availability['value']) ?>" <?= ($reportData['customer_availability'] ?? '') === $availability['value'] ? 'selected' : '' ?>>
-                            <?= e($availability['value']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
             <div style="grid-column:1/-1">
                 <label>Feedback client / verbatim</label>
                 <textarea name="customer_feedback"><?= e($reportData['customer_feedback'] ?? '') ?></textarea>
@@ -219,66 +214,14 @@ $automaticFields = [
             </div>
             <div>
                 <label>Reason type</label>
-                <select name="reason_type" id="reason_type"></select>
+                <select name="reason_type" id="reason_type" data-selected-reason-type="<?= e($reportData['reason_type'] ?? '') ?>"></select>
             </div>
-            <div><label>Reason type2</label><input type="text" name="reason_type2" value="<?= e($reportData['reason_type2'] ?? '') ?>"></div>
+            <div><label>Reason Type 2 (optional)</label><input type="text" name="reason_type2" value="<?= e($reportData['reason_type2'] ?? '') ?>"></div>
             <div><label>Owner</label><input type="text" name="owner_name" value="<?= e($reportData['owner_name'] ?? '') ?>"></div>
             <div><label>Case reference</label><input type="text" name="case_reference" value="<?= e($reportData['case_reference'] ?? '') ?>"></div>
             <div style="grid-column:1/-1"><button type="submit"><?= $report ? 'Mettre a jour' : 'Enregistrer le rapport' ?></button></div>
         </form>
     </div>
 
-    <script>
-    const reasonGroups = <?= json_encode($reasonTypes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-    const reasonCategory = document.getElementById('reason_category');
-    const reasonType = document.getElementById('reason_type');
-    const selectedReasonType = <?= json_encode($reportData['reason_type'] ?? '') ?>;
-    const copyButton = document.querySelector('.copy-btn');
-
-    function renderReasonTypes() {
-        const category = reasonCategory.value;
-        const options = reasonGroups[category] || [];
-        reasonType.innerHTML = '';
-        options.forEach((item) => {
-            const option = document.createElement('option');
-            option.value = item.value;
-            option.textContent = item.value;
-            if (item.value === selectedReasonType) {
-                option.selected = true;
-            }
-            reasonType.appendChild(option);
-        });
-    }
-
-    if (copyButton) {
-        copyButton.addEventListener('click', () => {
-            const value = copyButton.dataset.copy || '';
-            const done = () => {
-                copyButton.textContent = 'Copie';
-                window.setTimeout(() => copyButton.textContent = 'Copier', 1200);
-            };
-            const fallbackCopy = () => {
-                const textarea = document.createElement('textarea');
-                textarea.value = value;
-                textarea.style.position = 'fixed';
-                textarea.style.opacity = '0';
-                document.body.appendChild(textarea);
-                textarea.focus();
-                textarea.select();
-                document.execCommand('copy');
-                textarea.remove();
-                done();
-            };
-
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(value).then(done).catch(fallbackCopy);
-            } else {
-                fallbackCopy();
-            }
-        });
-    }
-
-    reasonCategory.addEventListener('change', renderReasonTypes);
-    renderReasonTypes();
-    </script>
+    <script type="application/json" id="reasonGroupsData"><?= json_encode($reasonTypes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
 <?php endif; ?>

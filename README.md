@@ -92,11 +92,6 @@ La colonne Excel `Customer Key` est volontairement ignoree; `Days Since Last Top
 Il n'y a pas de nouvelle table obligatoire pour ces listes: ajoute les valeurs depuis `Parametrage` avec un compte admin/super utilisateur, ou en SQL dans `lookups`, par exemple:
 
 ```sql
-INSERT INTO lookups (type, value, label, parent_value, created_at, updated_at) VALUES
-('package', 'GPON 10 Mbps', 'GPON 10 Mbps', NULL, NOW(), NOW()),
-('area', 'Kinshasa', 'Kinshasa', NULL, NOW(), NOW()),
-('customer_gender', 'Male', 'Male', NULL, NOW(), NOW()),
-('customer_gender', 'Female', 'Female', NULL, NOW(), NOW());
 ```
 
 Action obligatoire pour utiliser les campagnes:
@@ -122,6 +117,82 @@ SQL a executer dans phpMyAdmin pour accelerer la recherche des doublons:
 CREATE INDEX IF NOT EXISTS `idx_work_items_customer_id` ON `work_items` (`customer_id`);
 CREATE INDEX IF NOT EXISTS `idx_work_items_service_id` ON `work_items` (`service_id`);
 ```
+
+## Gestion clients et historique
+
+Les clients sont indexes par `Customer ID`. Les imports de base de travail et les rapports saisis alimentent la fiche client et son evolution dans le temps.
+
+Routes ajoutees:
+
+- `/customers`
+- `/customers/show?customer_id=...`
+
+SQL a executer dans phpMyAdmin:
+
+```sql
+CREATE TABLE IF NOT EXISTS `customers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_id` varchar(100) NOT NULL,
+  `customer_key` varchar(150) DEFAULT NULL,
+  `customer_name` varchar(150) DEFAULT NULL,
+  `service_id` varchar(150) DEFAULT NULL,
+  `gpon_plan` varchar(150) DEFAULT NULL,
+  `ont_serial_number` varchar(150) DEFAULT NULL,
+  `start_date` date DEFAULT NULL,
+  `email_address` varchar(190) DEFAULT NULL,
+  `contact_number` varchar(80) DEFAULT NULL,
+  `customer_address` varchar(255) DEFAULT NULL,
+  `last_top_up_expiry` date DEFAULT NULL,
+  `days_since_last_top_up` int(11) NOT NULL DEFAULT 0,
+  `customer_status` varchar(80) DEFAULT NULL,
+  `campaign` varchar(255) DEFAULT NULL,
+  `latest_work_item_id` int(11) DEFAULT NULL,
+  `source_file` varchar(255) DEFAULT NULL,
+  `last_loaded_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_customers_customer_id` (`customer_id`),
+  KEY `idx_customers_customer_name` (`customer_name`),
+  KEY `idx_customers_campaign` (`campaign`),
+  KEY `idx_customers_latest_work_item` (`latest_work_item_id`),
+  CONSTRAINT `fk_customers_latest_work_item`
+    FOREIGN KEY (`latest_work_item_id`) REFERENCES `work_items` (`id`)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `customer_history` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_id` varchar(100) NOT NULL,
+  `work_item_id` int(11) DEFAULT NULL,
+  `report_id` int(11) DEFAULT NULL,
+  `source` varchar(50) NOT NULL,
+  `payload_json` longtext DEFAULT NULL,
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_customer_history_customer_id` (`customer_id`),
+  KEY `idx_customer_history_work_item` (`work_item_id`),
+  KEY `idx_customer_history_report` (`report_id`),
+  KEY `idx_customer_history_created_by` (`created_by`),
+  KEY `idx_customer_history_created_at` (`created_at`),
+  CONSTRAINT `fk_customer_history_work_item`
+    FOREIGN KEY (`work_item_id`) REFERENCES `work_items` (`id`)
+    ON DELETE SET NULL,
+  CONSTRAINT `fk_customer_history_report`
+    FOREIGN KEY (`report_id`) REFERENCES `reports` (`id`)
+    ON DELETE SET NULL,
+  CONSTRAINT `fk_customer_history_created_by`
+    FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+Font Awesome est servi localement depuis:
+
+- `public/vendor/fontawesome/css/all.min.css`
+- `public/vendor/fontawesome/css/v4-shims.min.css`
+- `public/vendor/fontawesome/webfonts/`
 
 ## Recommandations
 

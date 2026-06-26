@@ -13,6 +13,8 @@ $assetBase = str_ends_with($scriptFile, '/public/index.php') ? $scriptDir : rtri
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e(config('app.name')) ?></title>
+    <link rel="stylesheet" href="<?= e(rtrim($assetBase, '/') . '/vendor/fontawesome/css/all.min.css') ?>">
+    <link rel="stylesheet" href="<?= e(rtrim($assetBase, '/') . '/vendor/fontawesome/css/v4-shims.min.css') ?>">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         :root {
@@ -81,6 +83,13 @@ $assetBase = str_ends_with($scriptFile, '/public/index.php') ? $scriptDir : rtri
         .loading-overlay { position: fixed; inset: 0; z-index: 9999; display: none; place-items: center; background: rgba(15,45,51,.38); }
         .loading-overlay.is-visible { display: grid; }
         .loading-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; color: var(--ink); box-shadow: 0 18px 50px rgba(29,42,58,.18); font-weight: 700; }
+        .timeline { display: grid; gap: 12px; }
+        .timeline-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #f8fbfa; }
+        .timeline-item > div:first-child { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+        .timeline-item span { color: #61717d; font-size: 13px; }
+        .timeline-details { display: flex; gap: 8px; flex-wrap: wrap; }
+        .timeline-details span { background: white; border: 1px solid var(--line); border-radius: 999px; padding: 5px 8px; color: var(--ink); }
+        .fa { margin-right: 6px; }
         hr { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
         @media (max-width: 900px) {
             .layout { grid-template-columns: 1fr; }
@@ -99,25 +108,27 @@ $assetBase = str_ends_with($scriptFile, '/public/index.php') ? $scriptDir : rtri
             <h2><?= e(config('app.name')) ?></h2>
             <p><?= e($currentUser['full_name']) ?><br><small><?= e($currentUser['role']) ?></small></p>
             <?php if ($currentUser['role'] === 'agent'): ?>
-                <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>">Base de travail</a>
-                <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
-                <?php if (can('view_reports')): ?><a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
+                <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>"><i class="fa fa-list-check" aria-hidden="true"></i> Base de travail</a>
+                <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>"><i class="fa fa-chart-line" aria-hidden="true"></i> Dashboard</a><?php endif; ?>
+                <?php if (can('view_reports')): ?><a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>"><i class="fa fa-file-lines" aria-hidden="true"></i> Rapports</a><?php endif; ?>
+                <?php if (can('view_reports')): ?><a class="<?= $navClass('/customers') ?>" href="<?= url('/customers') ?>"><i class="fa fa-address-card" aria-hidden="true"></i> Clients</a><?php endif; ?>
             <?php else: ?>
-                <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>">Dashboard</a><?php endif; ?>
-                <?php if (can('view_reports')): ?><a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>">Rapports</a><?php endif; ?>
+                <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>"><i class="fa fa-chart-line" aria-hidden="true"></i> Dashboard</a><?php endif; ?>
+                <a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>"><i class="fa fa-file-lines" aria-hidden="true"></i> Rapports</a>
+                <a class="<?= $navClass('/customers') ?>" href="<?= url('/customers') ?>"><i class="fa fa-address-card" aria-hidden="true"></i> Clients</a>
                 <?php if ($currentUser['role'] !== 'super_user'): ?>
-                    <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>">Base de travail</a>
+                    <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>"><i class="fa fa-list-check" aria-hidden="true"></i> Base de travail</a>
                 <?php endif; ?>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('import_reports')): ?>
-                <a class="<?= $navClass('/work-items/import') ?>" href="<?= url('/work-items/import') ?>">Importer base</a>
+                <a class="<?= $navClass('/work-items/import') ?>" href="<?= url('/work-items/import') ?>"><i class="fa fa-file-import" aria-hidden="true"></i> Importer base</a>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('manage_users')): ?>
-                <a class="<?= $navClass('/users') ?>" href="<?= url('/users') ?>">Utilisateurs</a>
+                <a class="<?= $navClass('/users') ?>" href="<?= url('/users') ?>"><i class="fa fa-users" aria-hidden="true"></i> Utilisateurs</a>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true)): ?>
-                <a class="<?= $navClass('/campaigns') ?>" href="<?= url('/campaigns') ?>">Campagnes</a>
-                <a class="<?= $navClass('/lookups') ?>" href="<?= url('/lookups') ?>">Parametrage</a>
+                <a class="<?= $navClass('/campaigns') ?>" href="<?= url('/campaigns') ?>"><i class="fa fa-bullhorn" aria-hidden="true"></i> Campagnes</a>
+                <a class="<?= $navClass('/lookups') ?>" href="<?= url('/lookups') ?>"><i class="fa fa-gear" aria-hidden="true"></i> Parametrage</a>
             <?php endif; ?>
             <form method="POST" action="<?= url('/logout') ?>">
                 <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">

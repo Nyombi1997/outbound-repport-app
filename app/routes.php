@@ -1,6 +1,7 @@
 <?php
 
 use App\Controllers\AuthController;
+use App\Controllers\CustomerController;
 use App\Controllers\DashboardController;
 use App\Controllers\LookupController;
 use App\Controllers\ReportController;
@@ -25,6 +26,9 @@ $router->post('/reports/update', [ReportController::class, 'update'], [AuthMiddl
 $router->get('/reports/import', [ReportController::class, 'importForm'], [AuthMiddleware::class]);
 $router->post('/reports/import', [ReportController::class, 'import'], [AuthMiddleware::class]);
 $router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class]);
+
+$router->get('/customers', [CustomerController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/customers/show', [CustomerController::class, 'show'], [AuthMiddleware::class]);
 
 $router->get('/work-items', [WorkItemController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/work-items/import', [WorkItemController::class, 'importForm'], [AuthMiddleware::class]);

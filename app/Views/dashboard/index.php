@@ -48,6 +48,7 @@
     <div class="stat"><strong>Total rapports</strong><div><?= count($reports) ?></div></div>
     <div class="stat"><strong>Total categories</strong><div><?= count($reasonCategorySummary) ?></div></div>
     <div class="stat"><strong>Total types</strong><div><?= count($reasonTypeSummary) ?></div></div>
+    <div class="stat"><strong>Raisons recurrentes</strong><div><?= count($recurringReasonSummary) ?></div></div>
     <div class="stat"><strong>Total status</strong><div><?= count($callStatusSummary) ?></div></div>
     <div class="stat"><strong>Total campagnes</strong><div><?= count($campaignSummary) ?></div></div>
 </div>
@@ -60,6 +61,10 @@
     <div class="card">
         <h2>Raisons par type</h2>
         <?php renderChart($reasonTypeSummary); ?>
+    </div>
+    <div class="card">
+        <h2>Raisons les plus recurrentes</h2>
+        <?php renderChart($recurringReasonSummary); ?>
     </div>
     <div class="card">
         <h2>Status des appels</h2>

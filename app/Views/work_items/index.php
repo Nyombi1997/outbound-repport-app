@@ -119,7 +119,13 @@ $formatDrcPhone = static function (?string $phone): string {
                         </div>
                     </td>
                     <td><?= e($item['campaign']) ?></td>
-                    <td><?= e($item['customer_id']) ?></td>
+                    <td>
+                        <?php if (!empty($item['customer_id'])): ?>
+                            <a href="<?= url('/customers/show?customer_id=' . urlencode($item['customer_id'])) ?>"><?= e($item['customer_id']) ?></a>
+                        <?php else: ?>
+                            -
+                        <?php endif; ?>
+                    </td>
                     <td><?= e($item['customer_name']) ?></td>
                     <td><?= e($formatDrcPhone($item['contact_number'])) ?></td>
                     <td><?= e($item['customer_address']) ?></td>

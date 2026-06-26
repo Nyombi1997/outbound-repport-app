@@ -119,7 +119,13 @@
                     <td><?= e($report['call_date']) ?></td>
                     <td><?= e($report['extra_column_2']) ?></td>
                     <td><?= e($report['agent_name_label']) ?></td>
-                    <td><?= e($report['customer_id']) ?></td>
+                    <td>
+                        <?php if (!empty($report['customer_id'])): ?>
+                            <a href="<?= url('/customers/show?customer_id=' . urlencode($report['customer_id'])) ?>"><?= e($report['customer_id']) ?></a>
+                        <?php else: ?>
+                            -
+                        <?php endif; ?>
+                    </td>
                     <td><?= e($report['customer_name']) ?></td>
                     <td><?= e($report['call_status']) ?></td>
                     <td><?= e($report['reason_category']) ?></td>

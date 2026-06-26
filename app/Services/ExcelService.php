@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Report;
+use App\Models\Customer;
 use App\Models\Lookup;
 use App\Models\User;
 use DateTime;
@@ -156,6 +157,7 @@ class ExcelService
         }
 
         $workItem = new \App\Models\WorkItem();
+        $customerModel = new Customer();
         $lookup = new Lookup();
         $columns = config('reporting.work_item_columns');
         $created = 0;
@@ -202,11 +204,13 @@ class ExcelService
                 $existing = $workItem->findImportMatch($data['customer_id'] ?? '', $data['service_id'] ?? '');
                 if ($existing) {
                     $workItem->updateImportData((int) $existing['id'], $data);
+                    $customerModel->syncFromWorkItem($data, (int) $existing['id'], $importedBy);
                     $updated++;
                     continue;
                 }
 
-                $workItem->create($data);
+                $workItemId = $workItem->create($data);
+                $customerModel->syncFromWorkItem($data, $workItemId, $importedBy);
                 $created++;
             } catch (\Throwable $exception) {
                 $ignored++;

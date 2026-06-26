@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Models\Customer;
 use App\Models\Lookup;
 use App\Models\Report;
 use App\Models\User;
@@ -15,7 +16,7 @@ class ReportController extends Controller
 {
     public function index(): void
     {
-        if (!can('view_reports')) {
+        if (!can('view_reports') && !in_array(auth()['role'], ['admin', 'super_user'], true)) {
             http_response_code(403);
             exit('Acces rapports desactive pour cet utilisateur');
         }
@@ -107,17 +108,13 @@ class ReportController extends Controller
         }
 
         $payload = $this->reportPayload($workItem);
-        if ($payload['customer_availability'] === '') {
-            flash('error', 'Customer availability est obligatoire.');
-            $this->redirect('/reports/create?work_item_id=' . (int) $workItem['id']);
-        }
-
         $payload['agent_user_id'] = auth()['id'];
         $payload['source'] = 'manual';
         $payload['work_item_id'] = (int) $workItem['id'];
 
-        (new Report())->create($payload);
+        $reportId = (new Report())->create($payload);
         (new WorkItem())->markCompleted((int) $payload['work_item_id']);
+        (new Customer())->syncFromReport($payload, 'report_store', $reportId, (int) auth()['id'], $workItem);
 
         flash('success', 'Rapport enregistre avec succes.');
         $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
@@ -163,12 +160,9 @@ class ReportController extends Controller
         }
 
         $payload = $this->reportPayload();
-        if ($payload['customer_availability'] === '') {
-            flash('error', 'Customer availability est obligatoire.');
-            $this->redirect('/reports/edit?id=' . $id);
-        }
-
         (new Report())->updateReport($id, $payload);
+        $workItem = !empty($report['work_item_id']) ? (new WorkItem())->find((int) $report['work_item_id']) : null;
+        (new Customer())->syncFromReport($payload, 'report_update', $id, (int) auth()['id'], $workItem);
         flash('success', 'Rapport mis a jour.');
         $this->redirect('/reports');
     }
@@ -204,7 +198,7 @@ class ReportController extends Controller
 
     public function export(): void
     {
-        if (!can('export_reports')) {
+        if (!can('export_reports') && !in_array(auth()['role'], ['admin', 'super_user'], true)) {
             http_response_code(403);
             exit('Export desactive pour cet utilisateur');
         }
@@ -255,6 +249,7 @@ class ReportController extends Controller
             'case_reference' => trim($_POST['case_reference'] ?? ''),
             'ont_serial_number' => $workItem ? trim((string) ($workItem['ont_serial_number'] ?? '')) : trim($_POST['ont_serial_number'] ?? ''),
             'extra_column_2' => $workItem ? trim((string) ($workItem['campaign'] ?? '')) : trim($_POST['extra_column_2'] ?? ''),
+            'extra_column_3' => $workItem ? trim((string) ($workItem['customer_address'] ?? '')) : trim($_POST['extra_column_3'] ?? ''),
         ];
     }
 

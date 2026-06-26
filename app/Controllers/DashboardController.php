@@ -35,6 +35,7 @@ class DashboardController extends Controller
             'reports' => $reportModel->filter($filters, $user),
             'reasonCategorySummary' => $reportModel->summaryByReasonCategory($filters, $user),
             'reasonTypeSummary' => $reportModel->summaryByReasonType($filters, $user),
+            'recurringReasonSummary' => $reportModel->summaryByRecurringReasons($filters, $user),
             'callStatusSummary' => $reportModel->summaryByCallStatus($filters, $user),
             'campaignSummary' => $reportModel->summaryByCampaign($filters, $user),
             'agentProgress' => (new WorkItem())->progressByAgent($filters, $user),

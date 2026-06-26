@@ -10,7 +10,7 @@ class Report extends Model
 {
     protected string $table = 'reports';
 
-    public function create(array $data): void
+    public function create(array $data): int
     {
         $columns = implode(', ', array_keys($data));
         $placeholders = ':' . implode(', :', array_keys($data));
@@ -19,6 +19,8 @@ class Report extends Model
              VALUES ({$placeholders}, NOW(), NOW())"
         );
         $stmt->execute($data);
+
+        return (int) $this->db()->lastInsertId();
     }
 
     public function updateReport(int $id, array $data): void
@@ -38,9 +40,10 @@ class Report extends Model
     public function find(int $id): ?array
     {
         $stmt = $this->db()->prepare(
-            "SELECT r.*, u.full_name AS agent_name_label
+            "SELECT r.*, u.full_name AS agent_name_label, w.customer_address AS work_item_customer_address
              FROM {$this->table} r
              JOIN users u ON u.id = r.agent_user_id
+             LEFT JOIN work_items w ON w.id = r.work_item_id
              WHERE r.id = :id LIMIT 1"
         );
         $stmt->execute(['id' => $id]);
@@ -79,6 +82,27 @@ class Report extends Model
     public function summaryByCampaign(array $filters, array $user): array
     {
         return $this->aggregate('extra_column_2', $filters, $user);
+    }
+
+    public function summaryByRecurringReasons(array $filters, array $user): array
+    {
+        $totals = [];
+        foreach (array_merge($this->aggregate('reason_type', $filters, $user), $this->aggregate('reason_type2', $filters, $user)) as $row) {
+            $label = trim((string) ($row['label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+
+            $totals[$label] = ($totals[$label] ?? 0) + (int) $row['total'];
+        }
+
+        arsort($totals);
+
+        return array_map(
+            static fn (string $label, int $total): array => ['label' => $label, 'total' => $total],
+            array_keys($totals),
+            array_values($totals)
+        );
     }
 
     private function aggregate(string $field, array $filters, array $user): array

@@ -53,4 +53,66 @@
             showLoading();
         });
     });
+
+    const reasonGroupsNode = document.getElementById('reasonGroupsData');
+    const reasonCategory = document.getElementById('reason_category');
+    const reasonType = document.getElementById('reason_type');
+
+    if (reasonGroupsNode && reasonCategory && reasonType) {
+        let reasonGroups = {};
+        try {
+            reasonGroups = JSON.parse(reasonGroupsNode.textContent || '{}');
+        } catch (error) {
+            reasonGroups = {};
+        }
+
+        const selectedReasonType = reasonType.dataset.selectedReasonType || '';
+        const renderReasonTypes = () => {
+            const options = reasonGroups[reasonCategory.value] || [];
+            reasonType.innerHTML = '';
+
+            options.forEach((item) => {
+                const option = document.createElement('option');
+                option.value = item.value;
+                option.textContent = item.value;
+                option.selected = item.value === selectedReasonType;
+                reasonType.appendChild(option);
+            });
+        };
+
+        reasonCategory.addEventListener('change', renderReasonTypes);
+        renderReasonTypes();
+    }
+
+    document.querySelectorAll('.copy-btn[data-copy]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const value = button.dataset.copy || '';
+            const originalText = button.textContent;
+            const done = () => {
+                button.textContent = 'Copie';
+                window.setTimeout(() => {
+                    button.textContent = originalText;
+                }, 1200);
+            };
+            const fallbackCopy = () => {
+                const textarea = document.createElement('textarea');
+                textarea.value = value;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.focus();
+                textarea.select();
+                document.execCommand('copy');
+                textarea.remove();
+                done();
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(value).then(done).catch(fallbackCopy);
+                return;
+            }
+
+            fallbackCopy();
+        });
+    });
 })();

@@ -10,7 +10,7 @@ class WorkItem extends Model
 {
     protected string $table = 'work_items';
 
-    public function create(array $data): void
+    public function create(array $data): int
     {
         $data = $this->onlyExistingColumns($data);
 
@@ -21,6 +21,8 @@ class WorkItem extends Model
              VALUES ({$placeholders}, NOW(), NOW())"
         );
         $stmt->execute($data);
+
+        return (int) $this->db()->lastInsertId();
     }
 
     public function findImportMatch(?string $customerId, ?string $serviceId): ?array
