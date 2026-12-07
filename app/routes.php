@@ -30,6 +30,8 @@ $router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddle
 $router->get('/customers', [CustomerController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/customers/show', [CustomerController::class, 'show'], [AuthMiddleware::class]);
 
+$router->post('/customers/start-date', [CustomerController::class, 'updateStartDate'], [AuthMiddleware::class]);
+
 $router->get('/work-items', [WorkItemController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/work-items/import', [WorkItemController::class, 'importForm'], [AuthMiddleware::class]);
 $router->post('/work-items/import', [WorkItemController::class, 'import'], [AuthMiddleware::class]);

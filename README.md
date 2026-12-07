@@ -2,28 +2,22 @@
 
 Application de reporting d'appels construite en `PHP`, `HTML`, `CSS`, `JavaScript` et `MySQL`, avec une structure `MVC`.
 
-## Prerequis
+## Installation locale
 
-- WampServer avec Apache, PHP 8.1+ et MySQL
-- Composer
+La cible est PHP 8.3, Apache et MariaDB 11.4. Activez `pdo_mysql` et les extensions requises par PhpSpreadsheet, dont `zip` et `gd`. Installez les dépendances via `composer install`, vérifiez-les avec `composer check-platform-reqs --no-dev`, puis exposez le dossier `public/` comme `DocumentRoot` Apache, avec `mod_rewrite` et `AllowOverride FileInfo` pour ce dossier. À la racine d’un domaine, `APP_BASE_PATH` reste vide. Les routes `/dashboard` et `/index.php?route=%2Fdashboard` sont prises en charge.
 
-## Installation
+Déclarez les variables de [.env.example](.env.example) dans l’environnement du processus PHP. Docker Compose doit les transmettre au conteneur PHP via son mécanisme de configuration existant. PHP lit l’environnement du processus. Le fichier d’exemple indique les noms attendus.
 
-1. Cree la base avec le script [schema.sql](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/database/schema.sql).
-2. Ouvre un terminal dans le projet puis execute:
+| Variables | Utilisation |
+| --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Connexion MariaDB. Le port vaut 3306 par défaut. |
+| `APP_URL`, `APP_BASE_PATH` | Origine publique du site pour les liens des e-mails, et préfixe URL facultatif pour les installations en sous-dossier. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME` | Envoi SMTP avec STARTTLS. Le port vaut 587 par défaut. Sans configuration SMTP complète et URL publique valide, les envois échouent comme les autres erreurs de livraison. |
 
-```bash
-composer install
-```
+Pour une **nouvelle base locale**, appliquez [le schéma vide](database/schema.sql), puis les migrations dans l’ordre ci-dessous. Provisionnez ensuite le compte initial dans la base locale avec un mot de passe choisi pour cet environnement et haché par `password_hash()`. Pour une base existante, appliquez uniquement les migrations.
 
-3. Verifie les fichiers de configuration:
-   - [database.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Config/database.php)
-   - [app.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Config/app.php)
-   - [mail.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Config/mail.php)
-4. Fais pointer Apache vers la racine du projet.
-5. Connecte-toi avec:
-   - `super@example.com`
-   - `password`
+1. [Importation et paramétrage](sql_changements_import_parametrage.sql) ajoute `work_items.imported_at`, le renseigne à partir de `created_at` si nécessaire et ajoute les valeurs de disponibilité manquantes.
+2. [Customer Lifetime](database/migrations/20261207_customer_lifetime.sql) ajoute l’historique client si nécessaire, la date manuelle, l’appréciation et les index. Il complète les fiches absentes à partir des données existantes.
 
 ## Roles
 
@@ -111,12 +105,7 @@ Customer ID | Customer Name | Service ID | GPONPlan | ONTSerial Number | Start D
 
 L'import de la base de travail utilise la table existante `work_items`, conforme au SQL fourni. Les colonnes inconnues du fichier Excel sont ignorees. Une ligne est ignoree si elle ne contient ni `Customer ID`, ni `Service ID`. Si une ligne existe deja avec le meme `Customer ID` ou le meme `Service ID`, elle est mise a jour au lieu de creer un doublon.
 
-SQL a executer dans phpMyAdmin pour accelerer la recherche des doublons:
-
-```sql
-CREATE INDEX IF NOT EXISTS `idx_work_items_customer_id` ON `work_items` (`customer_id`);
-CREATE INDEX IF NOT EXISTS `idx_work_items_service_id` ON `work_items` (`service_id`);
-```
+La migration Customer Lifetime ajoute les index utilisés pour rechercher les lignes par identifiant client ou identifiant de service.
 
 ## Gestion clients et historique
 
@@ -127,66 +116,7 @@ Routes ajoutees:
 - `/customers`
 - `/customers/show?customer_id=...`
 
-SQL a executer dans phpMyAdmin:
-
-```sql
-CREATE TABLE IF NOT EXISTS `customers` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `customer_id` varchar(100) NOT NULL,
-  `customer_key` varchar(150) DEFAULT NULL,
-  `customer_name` varchar(150) DEFAULT NULL,
-  `service_id` varchar(150) DEFAULT NULL,
-  `gpon_plan` varchar(150) DEFAULT NULL,
-  `ont_serial_number` varchar(150) DEFAULT NULL,
-  `start_date` date DEFAULT NULL,
-  `email_address` varchar(190) DEFAULT NULL,
-  `contact_number` varchar(80) DEFAULT NULL,
-  `customer_address` varchar(255) DEFAULT NULL,
-  `last_top_up_expiry` date DEFAULT NULL,
-  `days_since_last_top_up` int(11) NOT NULL DEFAULT 0,
-  `customer_status` varchar(80) DEFAULT NULL,
-  `campaign` varchar(255) DEFAULT NULL,
-  `latest_work_item_id` int(11) DEFAULT NULL,
-  `source_file` varchar(255) DEFAULT NULL,
-  `last_loaded_at` datetime DEFAULT NULL,
-  `created_at` datetime NOT NULL,
-  `updated_at` datetime NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_customers_customer_id` (`customer_id`),
-  KEY `idx_customers_customer_name` (`customer_name`),
-  KEY `idx_customers_campaign` (`campaign`),
-  KEY `idx_customers_latest_work_item` (`latest_work_item_id`),
-  CONSTRAINT `fk_customers_latest_work_item`
-    FOREIGN KEY (`latest_work_item_id`) REFERENCES `work_items` (`id`)
-    ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `customer_history` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `customer_id` varchar(100) NOT NULL,
-  `work_item_id` int(11) DEFAULT NULL,
-  `report_id` int(11) DEFAULT NULL,
-  `source` varchar(50) NOT NULL,
-  `payload_json` longtext DEFAULT NULL,
-  `created_by` int(11) DEFAULT NULL,
-  `created_at` datetime NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `idx_customer_history_customer_id` (`customer_id`),
-  KEY `idx_customer_history_work_item` (`work_item_id`),
-  KEY `idx_customer_history_report` (`report_id`),
-  KEY `idx_customer_history_created_by` (`created_by`),
-  KEY `idx_customer_history_created_at` (`created_at`),
-  CONSTRAINT `fk_customer_history_work_item`
-    FOREIGN KEY (`work_item_id`) REFERENCES `work_items` (`id`)
-    ON DELETE SET NULL,
-  CONSTRAINT `fk_customer_history_report`
-    FOREIGN KEY (`report_id`) REFERENCES `reports` (`id`)
-    ON DELETE SET NULL,
-  CONSTRAINT `fk_customer_history_created_by`
-    FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
-    ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-```
+Les tables `customers` et `customer_history` sont créées au besoin par la [migration Customer Lifetime](database/migrations/20261207_customer_lifetime.sql).
 
 Font Awesome est servi localement depuis:
 
@@ -196,60 +126,51 @@ Font Awesome est servi localement depuis:
 
 ## Recommandations
 
-- Deplacer les identifiants SMTP dans des variables d'environnement.
 - Creer au moins une campagne dans `Campagnes` avant que les agents saisissent leurs rapports.
 - Completer toute la liste de `reason_type` dans la table `lookups`.
 - Ajouter pagination, recherche plein texte et journal d'audit.
 
 ## Maintenance
 
-- Routes: [routes.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/routes.php)
-- Controllers: [Controllers](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Controllers)
-- Models: [Models](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Models)
-- Vues: [Views](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Views)
-- Excel: [ExcelService.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Services/ExcelService.php)
-- Mail: [MailService.php](/C:/Users/Beni%20Ekwema/OneDrive/OUT-BOUND-REPPORT/app/Services/MailService.php)
+- Routes: [routes.php](app/routes.php)
+- Controllers: [Controllers](app/Controllers)
+- Models: [Models](app/Models)
+- Vues: [Views](app/Views)
+- Excel: [ExcelService.php](app/Services/ExcelService.php)
+- Mail: [MailService.php](app/Services/MailService.php)
 
 
 
 
 
 
-Le projet MVC a été créé dans OUT-BOUND-REPPORT avec une base fonctionnelle en PHP, HTML, JS et SQL. Tu as maintenant une structure propre avec front controller Apache dans public/index.php, routes dans app/routes.php, logique métier dans app/Controllers, modèles dans app/Models et vues dans app/Views.
+## Suivi client et appréciation
 
-Ce qui est déjà en place:
+La fiche client rassemble les rapports, les importations et les changements attestés par les données. Les filtres de la chronologie se combinent et conservent les indicateurs de synthèse sur toute la relation. La dernière interaction correspond à la date d’appel la plus récente. Le dernier rapport correspond à sa date d’enregistrement.
 
-3 rôles: super_user, admin, agent
-permissions réglables pour les utilisateurs simples par l’admin/super user
-saisie et modification des rapports par l’agent
-consultation des rapports avec filtres année/mois/jour/agent
-graphiques et totaux sur le dashboard
-import Excel avec contrôle des entêtes dans app/Services/ExcelService.php
-export Excel des rapports filtrés
-envoi d’email de bienvenue au premier login avec PHPMailer dans app/Services/MailService.php
-paramétrage des call status, reason categories et reason types par le super utilisateur
-schéma SQL de démarrage dans database/schema.sql
-Pour le lancer sur WampServer:
+- `customers.manual_start_date` prévaut sur la date importée `customers.start_date`. Une importation sans date valide conserve la date importée précédemment. Les corrections sont enregistrées dans `customer_history` avec la date précédente, la nouvelle date et l’auteur.
+- `POST /customers/start-date` nécessite une session, un jeton CSRF et la permission `edit_customer_start_date` pour un administrateur ou un super utilisateur. La règle existante de permissions autorise ces rôles par défaut. Le super utilisateur peut retirer ce droit depuis le formulaire de l’administrateur, via `user_permissions`.
+- Un agent consulte ses propres rapports et les importations dont l’affectation enregistrée lui correspond. Pour les anciennes importations sans agent historisé, seule la ligne de travail actuellement accessible sert de source.
+- `reports.satisfaction_level` accepte les niveaux 1 à 5. Les rapports antérieurs et les rapports Excel du format existant conservent la valeur NULL (« Non renseigné »). Les commentaires libres restent disponibles dans les détails.
+- Une échéance connue est affichée dans la fiche. Les variations entre échéances enregistrées apparaissent dans la chronologie. Les dossiers et réclamations reprennent les références ou motifs structurés disponibles.
+- Les formulaires GET transmettent `route` lorsque l’application utilise `index.php?route=…`. La pagination des rapports, des clients et de la base de travail conserve les critères. L’export des rapports applique les mêmes critères et le même périmètre agent à l’ensemble des résultats.
 
-Crée la base en exécutant schema.sql.
-Lance composer install dans le dossier du projet.
-Vérifie la connexion MySQL dans app/Config/database.php.
-Vérifie l’URL de base dans app/Config/app.php.
-Fais pointer Apache vers la racine du projet.
-Connecte-toi avec super@example.com / password.
-Pour intervenir plus tard:
+### Mise à jour sur la VM Ubuntu
 
-ajoute ou modifie les écrans dans app/Views
-ajoute la logique dans les contrôleurs de app/Controllers
-modifie les requêtes dans app/Models
-change les listes métiers dans la table lookups ou dans database/schema.sql
-lis le guide d’installation dans README.md
-Vérification faite: la syntaxe PHP de tous les fichiers passe. Je n’ai pas exécuté composer install, ni testé l’application dans le navigateur, ni branché une vraie base MySQL ici.
+1. Après validation locale, publiez le commit relu sur GitHub. Excluez les exports clients, les dumps et les configurations réelles du commit. Les anciens fichiers sensibles conservés localement sont sous `.local-data/`, qui est ignoré. Si une ancienne révision contenant un secret a été partagée, révoquez ce secret et traitez l’historique Git séparément.
+2. Sur la VM, connectez-vous en SSH et ouvrez le répertoire du projet Compose existant. Relevez le commit actuellement déployé et les noms de service avec `git rev-parse HEAD` et `docker compose config --services`. Sauvegardez la base avant de déployer. Stockez le dump hors du dépôt, avec des droits d’accès restreints.
+3. Placez-vous sur le commit validé en utilisant le flux Git habituel, par exemple `git fetch origin` suivi de `git merge --ff-only origin/<branche-validée>` si la branche distante pointe sur ce commit. Si les sources sont montées directement dans le conteneur, préparez la révision dans un répertoire séparé ou suspendez le trafic PHP pendant la migration.
+4. Vérifiez que le service PHP reçoit les variables ci-dessus avec les valeurs de l’environnement existant. Configurez le site à la racine de son domaine avec `public/` comme répertoire servi. Appliquez les deux migrations à la base existante.
+5. Remettez le service PHP/Apache en ligne. Pour un service construit localement, utilisez `docker compose up -d --no-deps --build <service-php-apache>`. Pour un montage de sources, publiez le commit dans le montage existant et recréez le service PHP si son environnement a changé avec `docker compose up -d --no-deps <service-php-apache>`.
+6. Sur la VM, vérifiez les versions effectives, l’accès à la racine du domaine, les assets, la connexion, le tableau de bord filtré et une fiche client avec historique. Les tests locaux couvrent le code et les migrations. Cette vérification sur la VM valide le déploiement.
 
-Recommandation importante: la clé SendGrid visible dans app/Config/mail.php doit être remplacée rapidement par une variable d’environnement, car elle est exposée en clair.
+Commandes MariaDB à adapter aux noms de service, de base et aux chemins existants. Le fichier client MariaDB est un fichier protégé déjà accessible dans le conteneur. `--defaults-extra-file` doit être la première option de chaque commande MariaDB.
 
-Si tu veux, je peux faire la suite maintenant:
+```bash
+umask 077
+docker compose exec -T <service-mariadb> mariadb-dump --defaults-extra-file=<fichier-client-existant> --single-transaction <base> > <chemin-hors-du-depot>/outbound-avant-migration.sql
+docker compose exec -T <service-mariadb> mariadb --defaults-extra-file=<fichier-client-existant> <base> < sql_changements_import_parametrage.sql
+docker compose exec -T <service-mariadb> mariadb --defaults-extra-file=<fichier-client-existant> <base> < database/migrations/20261207_customer_lifetime.sql
+```
 
-brancher tout ça pour qu’il tourne directement avec ton Wamp
-compléter 100% de toutes les listes de raisons/type/catégories si tu veux une base exactement identique à ton métier
-ajouter suppression, pagination, recherche et statistiques plus avancées
+Les migrations peuvent aussi être appliquées dans phpMyAdmin, dans le même ordre. Les volumes, les réseaux et les ports existants sont conservés.

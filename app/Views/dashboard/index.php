@@ -1,8 +1,9 @@
 <div class="card">
     <h1>Dashboard</h1>
-    <form method="GET" action="<?= url('/dashboard') ?>" class="grid grid-3">
+    <form method="GET" action="<?= url('/dashboard') ?>" class="grid grid-3" data-loading-form>
+        <?= get_form_route('/dashboard') ?>
         <div>
-            <label>Annee</label>
+            <label>Année</label>
             <input type="number" name="year" value="<?= e((string) $filters['year']) ?>">
         </div>
         <div>
@@ -39,23 +40,24 @@
         <?php endif; ?>
         <div class="actions" style="align-self:end">
             <button type="submit">Filtrer</button>
-            <a class="btn btn-light" href="<?= url('/reports/export?' . http_build_query($filters)) ?>">Exporter Excel</a>
+            <?php if (can('export_reports')): ?><a class="btn btn-light" href="<?= url('/reports/export?' . http_build_query($filters)) ?>">Exporter Excel</a><?php endif; ?>
+        <a class="btn btn-light" href="<?= url('/dashboard') ?>">Réinitialiser</a>
         </div>
     </form>
 </div>
 
 <div class="stats">
-    <div class="stat"><strong>Total rapports</strong><div><?= count($reports) ?></div></div>
-    <div class="stat"><strong>Total categories</strong><div><?= count($reasonCategorySummary) ?></div></div>
+    <div class="stat"><strong>Total rapports</strong><div><?= $reportTotal ?></div></div>
+    <div class="stat"><strong>Catégories</strong><div><?= count($reasonCategorySummary) ?></div></div>
     <div class="stat"><strong>Total types</strong><div><?= count($reasonTypeSummary) ?></div></div>
-    <div class="stat"><strong>Raisons recurrentes</strong><div><?= count($recurringReasonSummary) ?></div></div>
-    <div class="stat"><strong>Total status</strong><div><?= count($callStatusSummary) ?></div></div>
+    <div class="stat"><strong>Motifs récurrents</strong><div><?= count($recurringReasonSummary) ?></div></div>
+    <div class="stat"><strong>Statuts distincts</strong><div><?= count($callStatusSummary) ?></div></div>
     <div class="stat"><strong>Total campagnes</strong><div><?= count($campaignSummary) ?></div></div>
 </div>
 
 <div class="grid grid-2" style="margin-top:20px">
     <div class="card">
-        <h2>Raisons par categorie</h2>
+        <h2>Motifs par catégorie</h2>
         <?php require dirname(__DIR__) . '/partials/chart.php'; renderChart($reasonCategorySummary); ?>
     </div>
     <div class="card">
@@ -63,11 +65,11 @@
         <?php renderChart($reasonTypeSummary); ?>
     </div>
     <div class="card">
-        <h2>Raisons les plus recurrentes</h2>
+        <h2>Motifs les plus récurrents</h2>
         <?php renderChart($recurringReasonSummary); ?>
     </div>
     <div class="card">
-        <h2>Status des appels</h2>
+        <h2>Statuts des appels</h2>
         <?php renderChart($callStatusSummary); ?>
     </div>
     <div class="card">
@@ -82,8 +84,8 @@
                     <thead>
                         <tr>
                             <th>Agent</th>
-                            <th>Total assigne</th>
-                            <th>Termine</th>
+                            <th>Total assigné</th>
+                            <th>Terminé</th>
                             <th>Progression</th>
                         </tr>
                     </thead>

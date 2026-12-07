@@ -16,23 +16,18 @@ class DashboardController extends Controller
     {
         if (!can('view_dashboard')) {
             http_response_code(403);
-            exit('Acces dashboard desactive pour cet utilisateur');
+            exit('Accès au tableau de bord désactivé pour cet utilisateur');
         }
 
-        $filters = [
-            'year' => $_GET['year'] ?? '',
-            'month' => $_GET['month'] ?? '',
-            'call_date' => $_GET['call_date'] ?? '',
-            'agent_user_id' => $_GET['agent_user_id'] ?? '',
-            'campaign' => $_GET['campaign'] ?? '',
-        ];
+        $filters = query_filters(['year', 'month', 'call_date', 'agent_user_id', 'campaign']);
 
         $reportModel = new Report();
         $user = auth();
 
         $this->view('dashboard/index', [
             'filters' => $filters,
-            'reports' => $reportModel->filter($filters, $user),
+            'reports' => $reportModel->filter($filters, $user, 1, 10),
+            'reportTotal' => $reportModel->countFiltered($filters, $user),
             'reasonCategorySummary' => $reportModel->summaryByReasonCategory($filters, $user),
             'reasonTypeSummary' => $reportModel->summaryByReasonType($filters, $user),
             'recurringReasonSummary' => $reportModel->summaryByRecurringReasons($filters, $user),

@@ -1,0 +1,15 @@
+# Configuration d’exécution et fichiers de données locaux
+.env
+.env.*
+!.env.example
+.local-data/
+/storage/logs/*
+!/storage/logs/.gitkeep
+*.sql
+!/sql_changements_import_parametrage.sql
+!/database/schema.sql
+!/database/migrations/*.sql
+*.sql.gz
+*.xlsx
+*.xls
+*.csv

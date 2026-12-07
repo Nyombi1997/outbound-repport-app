@@ -142,7 +142,7 @@ class WorkItem extends Model
         return $this->deleteWithReports($filters, $user);
     }
 
-    public function filter(array $filters, array $user): array
+    public function filter(array $filters, array $user, ?int $page = null): array
     {
         [$where, $params] = $this->buildWhere($filters, $user, 'w.');
         $stmt = $this->db()->prepare(
@@ -150,7 +150,7 @@ class WorkItem extends Model
              FROM {$this->table} w
              JOIN users u ON u.id = w.assigned_user_id
              WHERE " . implode(' AND ', $where) . "
-             ORDER BY w.id DESC"
+             ORDER BY w.id DESC" . ($page === null ? '' : ' LIMIT 51 OFFSET ' . (($page - 1) * 50))
         );
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -181,14 +181,15 @@ class WorkItem extends Model
         ];
     }
 
-    public function markCompleted(int $id): void
+    public function markCompleted(int $id, int $agentId): bool
     {
         $stmt = $this->db()->prepare(
             "UPDATE {$this->table}
              SET progress_status = 'completed', completed_at = COALESCE(completed_at, NOW()), updated_at = NOW()
-             WHERE id = :id"
+             WHERE id = :id AND assigned_user_id = :agent AND progress_status = 'pending'"
         );
-        $stmt->execute(['id' => $id]);
+        $stmt->execute(['id' => $id, 'agent' => $agentId]);
+        return $stmt->rowCount() === 1;
     }
 
     public function progressByAgent(array $filters, array $user): array
@@ -236,13 +237,26 @@ class WorkItem extends Model
             $params['campaign'] = $filters['campaign'];
         }
 
+        if (!empty($filters['year'])) {
+            $where[] = "YEAR({$prefix}created_at) = :year";
+            $params['year'] = $filters['year'];
+        }
+        if (!empty($filters['month'])) {
+            $where[] = "MONTH({$prefix}created_at) = :month";
+            $params['month'] = $filters['month'];
+        }
+        if (!empty($filters['call_date'])) {
+            $where[] = "DATE({$prefix}created_at) = :call_date";
+            $params['call_date'] = $filters['call_date'];
+        }
+
         if (!empty($filters['created_from'])) {
-            $where[] = "DATE({$prefix}created_at) >= :created_from";
+            $where[] = "{$prefix}created_at >= :created_from";
             $params['created_from'] = $filters['created_from'];
         }
 
         if (!empty($filters['created_to'])) {
-            $where[] = "DATE({$prefix}created_at) <= :created_to";
+            $where[] = "{$prefix}created_at < DATE_ADD(:created_to, INTERVAL 1 DAY)";
             $params['created_to'] = $filters['created_to'];
         }
 

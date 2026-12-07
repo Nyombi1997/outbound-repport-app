@@ -18,19 +18,14 @@ class WorkItemController extends Controller
         $user = auth();
         if ($user['role'] === 'agent' && !can('create_reports')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
-        $filters = [
-            'agent_user_id' => $_GET['agent_user_id'] ?? '',
-            'progress_status' => $_GET['progress_status'] ?? '',
-            'campaign' => $_GET['campaign'] ?? '',
-            'created_from' => $_GET['created_from'] ?? '',
-            'created_to' => $_GET['created_to'] ?? '',
-        ];
+        $filters = query_filters(['agent_user_id', 'progress_status', 'campaign', 'created_from', 'created_to']);
 
         $this->view('work_items/index', [
-            'items' => (new WorkItem())->filter($filters, $user),
+            'items' => (new WorkItem())->filter($filters, $user, list_page()),
+            'page' => list_page(),
             'filters' => $filters,
             'users' => (new User())->agentsVisibleFor($user),
             'campaigns' => (new Lookup())->all('campaign'),
@@ -41,7 +36,7 @@ class WorkItemController extends Controller
     {
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('import_reports')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $this->view('work_items/import', [
@@ -56,7 +51,7 @@ class WorkItemController extends Controller
 
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('import_reports')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $assignedUserId = (int) ($_POST['assigned_user_id'] ?? 0);
@@ -95,7 +90,7 @@ class WorkItemController extends Controller
     {
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('import_reports')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         (new ExcelService())->exportWorkTemplate();
@@ -107,11 +102,11 @@ class WorkItemController extends Controller
 
         if (!in_array(auth()['role'], ['admin', 'super_user'], true)) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $deleted = (new WorkItem())->deleteOneWithReports((int) ($_POST['id'] ?? 0), auth());
-        flash($deleted > 0 ? 'success' : 'error', $deleted > 0 ? 'Entree et rapport lie supprimes.' : 'Entree introuvable.');
+        flash($deleted > 0 ? 'success' : 'error', $deleted > 0 ? 'Entrée et rapport lié supprimés.' : 'Entrée introuvable.');
         $this->redirect('/work-items');
     }
 
@@ -121,7 +116,7 @@ class WorkItemController extends Controller
 
         if (!in_array(auth()['role'], ['admin', 'super_user'], true)) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $filters = [
@@ -133,7 +128,7 @@ class WorkItemController extends Controller
         ];
 
         $deleted = (new WorkItem())->deleteFilteredWithReports($filters, auth());
-        flash('success', $deleted . ' entree(s) et rapports lies supprimes.');
+        flash('success', $deleted . ' entree(s) et rapports liés supprimes.');
         $this->redirect('/work-items');
     }
 }

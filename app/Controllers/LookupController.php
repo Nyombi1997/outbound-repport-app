@@ -15,11 +15,18 @@ class LookupController extends Controller
     {
         if (!$this->canManageAnyLookup()) {
             http_response_code(403);
-            exit('Acces reserve aux admins');
+            exit('Accès réservé aux admins');
+        }
+
+        $search = query_filters(['search'])['search'];
+        $campaigns = (new Lookup())->all('campaign');
+        if ($search !== '') {
+            $campaigns = array_filter($campaigns, static fn (array $row): bool => mb_stripos($row['value'], $search) !== false);
         }
 
         $this->view('dashboard/campaigns', [
-            'campaigns' => (new Lookup())->all('campaign'),
+            'campaigns' => $campaigns,
+            'search' => $search,
         ]);
     }
 
@@ -28,7 +35,7 @@ class LookupController extends Controller
         verify_csrf();
         if (!$this->canManageAnyLookup()) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $value = trim($_POST['value'] ?? '');
@@ -47,7 +54,7 @@ class LookupController extends Controller
         verify_csrf();
         if (!$this->canManageAnyLookup()) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $lookup = new Lookup();
@@ -74,7 +81,7 @@ class LookupController extends Controller
         verify_csrf();
         if (!$this->canManageAnyLookup()) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $lookup = new Lookup();
@@ -97,20 +104,26 @@ class LookupController extends Controller
     {
         if (!$this->canManageAnyLookup()) {
             http_response_code(403);
-            exit('Acces reserve aux admins');
+            exit('Accès réservé aux admins');
         }
 
         $lookup = new Lookup();
         $sections = $this->lookupSections();
-        $selectedType = trim($_GET['type'] ?? '');
+        $selectedType = query_filters(['type'])['type'];
         if ($selectedType === '' || !isset($sections[$selectedType]) || !$this->canManageLookupType($selectedType)) {
             $selectedType = array_key_first(array_filter($sections, fn ($section, $type) => $this->canManageLookupType((string) $type), ARRAY_FILTER_USE_BOTH));
         }
 
+        $search = query_filters(['search'])['search'];
+        $rows = $selectedType ? $lookup->all($selectedType) : [];
+        if ($search !== '') {
+            $rows = array_filter($rows, static fn (array $row): bool => mb_stripos($row['value'], $search) !== false);
+        }
         $data = [
             'sections' => $sections,
             'selectedType' => $selectedType,
-            'selectedRows' => $selectedType ? $lookup->all($selectedType) : [],
+            'selectedRows' => $rows,
+            'search' => $search,
             'reasonCategories' => $lookup->all('reason_category'),
             'canManageAllLookups' => auth()['role'] === 'super_user' && can('manage_lookups'),
         ];
@@ -124,7 +137,7 @@ class LookupController extends Controller
         $type = trim($_POST['type'] ?? '');
         if (!$this->canManageLookupType($type)) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $value = trim($_POST['value'] ?? '');
@@ -146,7 +159,7 @@ class LookupController extends Controller
 
         if (!$row || !$this->canManageLookupType($row['type'])) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $value = trim($_POST['value'] ?? '');
@@ -175,7 +188,7 @@ class LookupController extends Controller
 
         if (!$row || !$this->canManageLookupType($row['type'])) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $lookup->delete((int) $row['id']);
@@ -192,7 +205,7 @@ class LookupController extends Controller
             'customer_gender' => ['title' => 'Customer gender', 'showParent' => false],
             'customer_availability' => ['title' => 'Customer Availability', 'showParent' => false],
             'call_status' => ['title' => "Status d'appel", 'showParent' => false],
-            'reason_category' => ['title' => 'Raisons par categorie', 'showParent' => false],
+            'reason_category' => ['title' => 'Motifs par catégorie', 'showParent' => false],
             'reason_type' => ['title' => 'Types de raison', 'showParent' => true],
         ];
 

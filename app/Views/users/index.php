@@ -2,10 +2,16 @@
     <div class="actions" style="justify-content:space-between">
         <div>
             <h1>Utilisateurs</h1>
-            <p>Gestion des comptes selon les permissions du role connecte.</p>
+            <p>Gestion des comptes selon les permissions du rôle connecté.</p>
         </div>
         <a class="btn" href="<?= url('/users/create') ?>">Nouvel utilisateur</a>
     </div>
+    <form method="GET" action="<?= e(url('/users')) ?>" class="actions inline-form" data-loading-form>
+        <?= get_form_route('/users') ?>
+        <label>Nom ou adresse e-mail <input type="search" name="search" value="<?= e($search) ?>"></label>
+        <button type="submit">Rechercher</button>
+        <a class="btn btn-light" href="<?= e(url('/users')) ?>">Réinitialiser</a>
+    </form>
 </div>
 
 <div class="card table-wrap">
@@ -14,9 +20,9 @@
             <tr>
                 <th>Nom</th>
                 <th>Email</th>
-                <th>Role</th>
+                <th>Rôle</th>
                 <th>Actif</th>
-                <th>Premier login</th>
+                <th>Première connexion</th>
                 <th>Action</th>
             </tr>
         </thead>

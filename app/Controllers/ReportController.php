@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Database;
 use App\Models\Customer;
 use App\Models\Lookup;
 use App\Models\Report;
@@ -16,24 +17,20 @@ class ReportController extends Controller
 {
     public function index(): void
     {
-        if (!can('view_reports') && !in_array(auth()['role'], ['admin', 'super_user'], true)) {
+        if (!can('view_reports')) {
             http_response_code(403);
-            exit('Acces rapports desactive pour cet utilisateur');
+            exit('Accès rapports désactivé pour cet utilisateur');
         }
 
         $user = auth();
-        $filters = [
-            'year' => $_GET['year'] ?? '',
-            'month' => $_GET['month'] ?? '',
-            'call_date' => $_GET['call_date'] ?? '',
-            'agent_user_id' => $_GET['agent_user_id'] ?? '',
-            'campaign' => $_GET['campaign'] ?? '',
-        ];
+        $filters = query_filters(['year', 'month', 'call_date', 'agent_user_id', 'campaign']);
 
         $lookup = new Lookup();
         $workItemModel = new WorkItem();
         $this->view('reports/index', [
-            'reports' => (new Report())->filter($filters, $user),
+            'reports' => (new Report())->filter($filters, $user, list_page()),
+            'page' => list_page(),
+            'reportTotal' => (new Report())->countFiltered($filters, $user),
             'filters' => $filters,
             'users' => (new User())->allVisibleFor($user),
             'campaigns' => $lookup->all('campaign'),
@@ -41,7 +38,7 @@ class ReportController extends Controller
                 ? $workItemModel->assignmentSummary([
                     'agent_user_id' => $filters['agent_user_id'] ?: $user['id'],
                     'campaign' => $filters['campaign'],
-                ], $user)
+                ] + $filters, $user)
                 : null,
         ]);
     }
@@ -50,7 +47,7 @@ class ReportController extends Controller
     {
         if (auth()['role'] !== 'agent' || !can('create_reports')) {
             http_response_code(403);
-            exit('Acces reserve aux utilisateurs simples');
+            exit('Accès réservé aux utilisateurs simples');
         }
 
         $lookup = new Lookup();
@@ -93,7 +90,7 @@ class ReportController extends Controller
 
         if (auth()['role'] !== 'agent' || !can('create_reports')) {
             http_response_code(403);
-            exit('Acces reserve aux utilisateurs simples');
+            exit('Accès réservé aux utilisateurs simples');
         }
 
         $workItem = !empty($_POST['work_item_id']) ? (new WorkItem())->find((int) $_POST['work_item_id']) : null;
@@ -103,7 +100,7 @@ class ReportController extends Controller
         }
 
         if (($workItem['progress_status'] ?? '') === 'completed') {
-            flash('error', 'Cette ligne a deja un rapport.');
+            flash('error', 'Cette ligne a déjà un rapport.');
             $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
         }
 
@@ -112,11 +109,21 @@ class ReportController extends Controller
         $payload['source'] = 'manual';
         $payload['work_item_id'] = (int) $workItem['id'];
 
-        $reportId = (new Report())->create($payload);
-        (new WorkItem())->markCompleted((int) $payload['work_item_id']);
-        (new Customer())->syncFromReport($payload, 'report_store', $reportId, (int) auth()['id'], $workItem);
+        $saved = Database::transaction(static function () use ($payload, $workItem): bool {
+            $agentId = (int) $payload['agent_user_id'];
+            if (!(new WorkItem())->markCompleted((int) $payload['work_item_id'], $agentId)) {
+                return false;
+            }
+            $reportId = (new Report())->create($payload);
+            (new Customer())->syncFromReport($payload, 'report_store', $reportId, $agentId, $workItem);
+            return true;
+        });
+        if (!$saved) {
+            flash('error', 'Cette ligne n’est plus disponible pour la saisie.');
+            $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
+        }
 
-        flash('success', 'Rapport enregistre avec succes.');
+        flash('success', 'Rapport enregistré avec succès.');
         $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
     }
 
@@ -125,7 +132,7 @@ class ReportController extends Controller
         $report = (new Report())->find((int) ($_GET['id'] ?? 0));
         $user = auth();
 
-        if (!$report || ($user['role'] === 'agent' && ((int) $report['agent_user_id'] !== (int) $user['id'] || !can('edit_reports')))) {
+        if (!$report || !can('edit_reports') || ($user['role'] === 'agent' && (int) $report['agent_user_id'] !== (int) $user['id'])) {
             http_response_code(404);
             exit('Rapport introuvable');
         }
@@ -154,16 +161,18 @@ class ReportController extends Controller
         $report = (new Report())->find($id);
         $user = auth();
 
-        if (!$report || ($user['role'] === 'agent' && ((int) $report['agent_user_id'] !== (int) $user['id'] || !can('edit_reports')))) {
+        if (!$report || !can('edit_reports') || ($user['role'] === 'agent' && (int) $report['agent_user_id'] !== (int) $user['id'])) {
             http_response_code(404);
             exit('Rapport introuvable');
         }
 
         $payload = $this->reportPayload();
-        (new Report())->updateReport($id, $payload);
-        $workItem = !empty($report['work_item_id']) ? (new WorkItem())->find((int) $report['work_item_id']) : null;
-        (new Customer())->syncFromReport($payload, 'report_update', $id, (int) auth()['id'], $workItem);
-        flash('success', 'Rapport mis a jour.');
+        Database::transaction(static function () use ($id, $payload, $report): void {
+            (new Report())->updateReport($id, $payload);
+            $workItem = !empty($report['work_item_id']) ? (new WorkItem())->find((int) $report['work_item_id']) : null;
+            (new Customer())->syncFromReport($payload, 'report_update', $id, (int) auth()['id'], $workItem);
+        });
+        flash('success', 'Rapport mis à jour.');
         $this->redirect('/reports');
     }
 
@@ -171,7 +180,7 @@ class ReportController extends Controller
     {
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('import_reports')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $this->view('reports/import');
@@ -183,7 +192,7 @@ class ReportController extends Controller
 
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('import_reports')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         if (empty($_FILES['excel_file']['tmp_name'])) {
@@ -198,18 +207,12 @@ class ReportController extends Controller
 
     public function export(): void
     {
-        if (!can('export_reports') && !in_array(auth()['role'], ['admin', 'super_user'], true)) {
+        if (!can('export_reports')) {
             http_response_code(403);
-            exit('Export desactive pour cet utilisateur');
+            exit('Export désactivé pour cet utilisateur');
         }
 
-        $filters = [
-            'year' => $_GET['year'] ?? '',
-            'month' => $_GET['month'] ?? '',
-            'call_date' => $_GET['call_date'] ?? '',
-            'agent_user_id' => $_GET['agent_user_id'] ?? '',
-            'campaign' => $_GET['campaign'] ?? '',
-        ];
+        $filters = query_filters(['year', 'month', 'call_date', 'agent_user_id', 'campaign']);
 
         $reports = (new Report())->filter($filters, auth());
         (new ExcelService())->export($reports);
@@ -222,7 +225,14 @@ class ReportController extends Controller
         $contact = $workItem ? $this->formatDrcPhone((string) ($workItem['contact_number'] ?? '')) : trim($_POST['contact'] ?? '');
         $category = $workItem ? trim((string) ($workItem['days_since_last_top_up'] ?? '')) . ' Days' : trim($_POST['category'] ?? '');
 
+        $level = $_POST['satisfaction_level'] ?? '';
+        if (!is_string($level) || ($level !== '' && !in_array($level, ['1', '2', '3', '4', '5'], true))) {
+            http_response_code(422);
+            exit('Niveau d’appréciation invalide');
+        }
+
         return [
+            'satisfaction_level' => $level === '' ? null : (int) $level,
             'call_date' => $callDate->format('Y-m-d'),
             'year' => (int) $callDate->format('Y'),
             'month_number' => (int) $callDate->format('n'),
@@ -257,17 +267,17 @@ class ReportController extends Controller
     {
         $months = [
             1 => 'janvier',
-            2 => 'fevrier',
+            2 => 'février',
             3 => 'mars',
             4 => 'avril',
             5 => 'mai',
             6 => 'juin',
             7 => 'juillet',
-            8 => 'aout',
+            8 => 'août',
             9 => 'septembre',
             10 => 'octobre',
             11 => 'novembre',
-            12 => 'decembre',
+            12 => 'décembre',
         ];
 
         return $months[$month] ?? '';

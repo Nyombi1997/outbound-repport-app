@@ -1,5 +1,9 @@
 RewriteEngine On
 
+RewriteRule "(^|/)\." - [F]
+RewriteRule "^(app|database|storage|vendor|node_modules)(/|$)" - [F,NC]
+RewriteRule "\.(sql|xlsx?|csv)(\.gz)?$" - [F,NC]
+
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]

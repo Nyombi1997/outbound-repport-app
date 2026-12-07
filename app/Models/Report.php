@@ -50,7 +50,7 @@ class Report extends Model
         return $stmt->fetch() ?: null;
     }
 
-    public function filter(array $filters, array $user): array
+    public function filter(array $filters, array $user, ?int $page = null, int $pageSize = 50): array
     {
         [$where, $params] = $this->buildWhere($filters, $user, 'r.');
         $stmt = $this->db()->prepare(
@@ -58,10 +58,18 @@ class Report extends Model
              FROM {$this->table} r
              JOIN users u ON u.id = r.agent_user_id
              WHERE " . implode(' AND ', $where) . "
-             ORDER BY r.call_date DESC, r.id DESC"
+             ORDER BY r.call_date DESC, r.id DESC" . ($page === null ? '' : ' LIMIT ' . ($pageSize + 1) . ' OFFSET ' . (($page - 1) * $pageSize))
         );
         $stmt->execute($params);
         return $stmt->fetchAll();
+    }
+
+    public function countFiltered(array $filters, array $user): int
+    {
+        [$where, $params] = $this->buildWhere($filters, $user);
+        $stmt = $this->db()->prepare('SELECT COUNT(*) FROM reports WHERE ' . implode(' AND ', $where));
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
     }
 
     public function summaryByReasonCategory(array $filters, array $user): array
@@ -143,7 +151,7 @@ class Report extends Model
         }
 
         if (!empty($filters['call_date'])) {
-            $where[] = "DATE({$prefix}call_date) = :call_date";
+            $where[] = "{$prefix}call_date = :call_date";
             $params['call_date'] = $filters['call_date'];
         }
 

@@ -20,12 +20,12 @@ $formatDrcPhone = static function (?string $phone): string {
     <div class="actions" style="justify-content:space-between">
         <div>
             <h1>Base de travail</h1>
-            <p>Total: <?= count($items) ?></p>
+            <p><?= min(50, count($items)) ?> sur cette page</p>
         </div>
         <?php if (in_array(auth()['role'], ['admin', 'super_user'], true)): ?>
             <div class="actions">
                 <?php if (can('import_reports')): ?><a class="btn" href="<?= url('/work-items/import') ?>">Importer base</a><?php endif; ?>
-                <form method="POST" action="<?= url('/work-items/delete-filtered') ?>" onsubmit="return confirm('Supprimer toutes les entrees filtrees et leurs rapports lies ?')">
+                <form method="POST" action="<?= url('/work-items/delete-filtered') ?>" onsubmit="return confirm('Supprimer toutes les entrées filtrées et leurs rapports liés ?')">
                     <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
                     <input type="hidden" name="agent_user_id" value="<?= e($filters['agent_user_id']) ?>">
                     <input type="hidden" name="campaign" value="<?= e($filters['campaign']) ?>">
@@ -38,7 +38,8 @@ $formatDrcPhone = static function (?string $phone): string {
         <?php endif; ?>
     </div>
 
-    <form method="GET" action="<?= url('/work-items') ?>" class="grid grid-3">
+    <form method="GET" action="<?= url('/work-items') ?>" class="grid grid-3" data-loading-form>
+        <?= get_form_route('/work-items') ?>
         <?php if (auth()['role'] !== 'agent'): ?>
             <div>
                 <label>Agent</label>
@@ -79,7 +80,8 @@ $formatDrcPhone = static function (?string $phone): string {
             <label>Date fin</label>
             <input type="date" name="created_to" value="<?= e($filters['created_to']) ?>">
         </div>
-        <div style="align-self:end"><button type="submit">Filtrer</button></div>
+        <div style="align-self:end"><button type="submit">Filtrer</button><a class="btn btn-light" href="<?= url('/work-items') ?>">Réinitialiser</a>
+        </div>
     </form>
 </div>
 
@@ -89,17 +91,17 @@ $formatDrcPhone = static function (?string $phone): string {
             <tr>
                 <th>Action</th>
                 <th>Campagne</th>
-                <th>Customer ID</th>
-                <th>Customer</th>
+                <th>Identifiant client</th>
+                <th>Client</th>
                 <th>Contact</th>
                 <th>Adresse</th>
-                <th>Status</th>
+                <th>Statut</th>
                 <th>Date importation</th>
                 <th>Progression</th>
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($items as $item): ?>
+            <?php foreach (array_slice($items, 0, 50) as $item): ?>
                 <tr class="<?= $item['progress_status'] === 'completed' ? 'row-done' : '' ?>">
                     <td>
                         <div class="actions">
@@ -107,7 +109,7 @@ $formatDrcPhone = static function (?string $phone): string {
                                 <a class="btn btn-light" href="<?= url('/reports/create?work_item_id=' . $item['id']) ?>">Soumettre Rapport</a>
                             <?php endif; ?>
                             <?php if (in_array(auth()['role'], ['admin', 'super_user'], true)): ?>
-                                <form method="POST" action="<?= url('/work-items/delete') ?>" onsubmit="return confirm('Supprimer cette entree et son rapport lie ?')">
+                                <form method="POST" action="<?= url('/work-items/delete') ?>" onsubmit="return confirm('Supprimer cette entrée et son rapport lié ?')">
                                     <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
                                     <input type="hidden" name="id" value="<?= e((string) $item['id']) ?>">
                                     <button type="submit" class="btn-danger">Supprimer</button>
@@ -137,3 +139,9 @@ $formatDrcPhone = static function (?string $phone): string {
         </tbody>
     </table>
 </div>
+
+<?php
+$hasNext = count($items) > 50;
+$listPath = '/work-items';
+require dirname(__DIR__) . '/partials/pagination.php';
+?>

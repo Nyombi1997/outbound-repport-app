@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'host' => '127.0.0.1',
-    'port' => '3306',
-    'dbname' => 'outbound_reporting',
-    'username' => 'helpdesk',
-    'password' => '2024@LIThelp',
+    'host' => getenv('DB_HOST') ?: '',
+    'port' => (int) (getenv('DB_PORT') ?: 3306),
+    'dbname' => getenv('DB_NAME') ?: '',
+    'username' => getenv('DB_USER') ?: '',
+    'password' => getenv('DB_PASSWORD'),
     'charset' => 'utf8mb4',
 ];

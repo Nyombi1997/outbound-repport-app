@@ -56,7 +56,7 @@ if (!empty($reportData['work_item_customer_address']) && empty($reportData['extr
 $automaticFields = [
     'Campagne' => $reportData['extra_column_2'] ?? '',
     'Date appel' => $reportData['call_date'] ?? date('Y-m-d'),
-    'Annee' => (string) ($reportData['year'] ?? date('Y')),
+    'Année' => (string) ($reportData['year'] ?? date('Y')),
     'Mois' => $reportData['month_label'] ?? $monthNames[(int) date('n')],
     'Agent Name' => $reportData['agent_name'] ?? auth()['full_name'],
     'Customer ID' => $reportData['customer_id'] ?? '',
@@ -70,7 +70,8 @@ $automaticFields = [
 <?php if (!$report && empty($workItem)): ?>
     <div class="card">
         <h1>Saisir un rapport</h1>
-        <form method="GET" action="<?= url('/reports/create') ?>" class="grid grid-3">
+        <form method="GET" action="<?= url('/reports/create') ?>" class="grid grid-3" data-loading-form>
+        <?= get_form_route('/reports/create') ?>
             <div>
                 <label>Campagne</label>
                 <select name="campaign" required>
@@ -92,10 +93,10 @@ $automaticFields = [
             <table>
                 <thead>
                     <tr>
-                        <th>Customer ID</th>
-                        <th>Customer</th>
+                        <th>Identifiant client</th>
+                        <th>Client</th>
                         <th>Contact</th>
-                        <th>Days Since Last Top Up</th>
+                        <th>Jours depuis la dernière recharge</th>
                         <th>Progression</th>
                         <th>Action</th>
                     </tr>
@@ -165,7 +166,7 @@ $automaticFields = [
                 </select>
             </div>
             <div>
-                <label>Area</label>
+                <label>Zone</label>
                 <select name="area">
                     <option value="">Choisir</option>
                     <?php foreach ($areas as $area): ?>
@@ -174,7 +175,7 @@ $automaticFields = [
                 </select>
             </div>
             <div>
-                <label>Status appel</label>
+                <label>Statut de l’appel</label>
                 <select name="call_status">
                     <?php foreach ($callStatuses as $status): ?>
                         <option value="<?= e($status['value']) ?>" <?= ($reportData['call_status'] ?? '') === $status['value'] ? 'selected' : '' ?>><?= e($status['value']) ?></option>
@@ -182,7 +183,7 @@ $automaticFields = [
                 </select>
             </div>
             <div>
-                <label>Channel</label>
+                <label>Canal</label>
                 <select name="channel">
                     <option value="">Choisir</option>
                     <?php foreach ($channels as $channel): ?>
@@ -191,7 +192,7 @@ $automaticFields = [
                 </select>
             </div>
             <div>
-                <label>Customer gender</label>
+                <label>Genre du client</label>
                 <select name="customer_gender">
                     <option value="">Choisir</option>
                     <?php foreach ($customerGenders as $gender): ?>
@@ -199,13 +200,13 @@ $automaticFields = [
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div><label>Calls tentative</label><input type="number" name="call_attempts" value="<?= e((string) ($reportData['call_attempts'] ?? 1)) ?>"></div>
+            <div><label>Tentatives d’appel</label><input type="number" name="call_attempts" value="<?= e((string) ($reportData['call_attempts'] ?? 1)) ?>"></div>
             <div style="grid-column:1/-1">
-                <label>Feedback client / verbatim</label>
+                <label>Commentaire du client</label>
                 <textarea name="customer_feedback"><?= e($reportData['customer_feedback'] ?? '') ?></textarea>
             </div>
             <div>
-                <label>Reasons category</label>
+                <label>Catégorie de motif</label>
                 <select name="reason_category" id="reason_category">
                     <?php foreach ($reasonCategories as $category): ?>
                         <option value="<?= e($category['value']) ?>" <?= ($reportData['reason_category'] ?? '') === $category['value'] ? 'selected' : '' ?>><?= e($category['value']) ?></option>
@@ -213,13 +214,20 @@ $automaticFields = [
                 </select>
             </div>
             <div>
-                <label>Reason type</label>
+                <label>Motif</label>
                 <select name="reason_type" id="reason_type" data-selected-reason-type="<?= e($reportData['reason_type'] ?? '') ?>"></select>
             </div>
-            <div><label>Reason Type 2 (optional)</label><input type="text" name="reason_type2" value="<?= e($reportData['reason_type2'] ?? '') ?>"></div>
-            <div><label>Owner</label><input type="text" name="owner_name" value="<?= e($reportData['owner_name'] ?? '') ?>"></div>
-            <div><label>Case reference</label><input type="text" name="case_reference" value="<?= e($reportData['case_reference'] ?? '') ?>"></div>
-            <div style="grid-column:1/-1"><button type="submit"><?= $report ? 'Mettre a jour' : 'Enregistrer le rapport' ?></button></div>
+            <div><label>Motif secondaire (facultatif)</label><input type="text" name="reason_type2" value="<?= e($reportData['reason_type2'] ?? '') ?>"></div>
+            <div><label>Responsable</label><input type="text" name="owner_name" value="<?= e($reportData['owner_name'] ?? '') ?>"></div>
+            <label>Niveau d’appréciation
+                <select name="satisfaction_level">
+                    <?php foreach (\App\Services\CustomerLifetime::SATISFACTION as $level => $label): ?>
+                        <option value="<?= $level ?: '' ?>" <?= (int) ($reportData['satisfaction_level'] ?? 0) === $level ? 'selected' : '' ?>><?= e($label) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <div><label>Référence du dossier</label><input type="text" name="case_reference" value="<?= e($reportData['case_reference'] ?? '') ?>"></div>
+            <div style="grid-column:1/-1"><button type="submit"><?= $report ? 'Mettre à jour' : 'Enregistrer le rapport' ?></button></div>
         </form>
     </div>
 

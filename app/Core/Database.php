@@ -14,6 +14,9 @@ class Database
     {
         if (self::$connection === null) {
             $config = require dirname(__DIR__) . '/Config/database.php';
+            if ($config['host'] === '' || $config['dbname'] === '' || $config['username'] === '' || $config['password'] === false) {
+                throw new \RuntimeException('Configuration MariaDB incomplète.');
+            }
             $dsn = sprintf(
                 'mysql:host=%s;port=%s;dbname=%s;charset=%s',
                 $config['host'],
@@ -29,5 +32,18 @@ class Database
         }
 
         return self::$connection;
+    }
+    public static function transaction(callable $operation): mixed
+    {
+        $db = self::connection();
+        $db->beginTransaction();
+        try {
+            $result = $operation();
+            $db->commit();
+            return $result;
+        } catch (\Throwable $exception) {
+            $db->rollBack();
+            throw $exception;
+        }
     }
 }

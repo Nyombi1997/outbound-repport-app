@@ -58,7 +58,9 @@ function auth(): ?array
         return null;
     }
 
-    return (new User())->findById((int) $_SESSION['user_id']);
+    static $users = [];
+    $id = (int) $_SESSION['user_id'];
+    return $users[$id] ??= (new User())->findById($id);
 }
 
 function can(string $permission): bool
@@ -123,4 +125,28 @@ function clear_old(): void
 function e(?string $value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+function get_form_route(string $path): string
+{
+    $query = parse_url(url($path), PHP_URL_QUERY);
+    parse_str($query ?? '', $parameters);
+
+    return isset($parameters['route'])
+        ? '<input type="hidden" name="route" value="' . e($parameters['route']) . '">'
+        : '';
+}
+
+function query_filters(array $keys): array
+{
+    $filters = [];
+    foreach ($keys as $key) {
+        $filters[$key] = is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
+    }
+    return $filters;
+}
+
+function list_page(): int
+{
+    return max(1, min(1000000, (int) query_filters(['page'])['page']));
 }

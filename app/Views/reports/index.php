@@ -2,16 +2,17 @@
     <div class="actions" style="justify-content:space-between">
         <div>
             <h1>Rapports</h1>
-            <p>Total: <?= count($reports) ?></p>
+            <p>Total: <?= $reportTotal ?></p>
         </div>
         <div class="actions">
-            <a class="btn btn-light" href="<?= url('/reports/export?' . http_build_query($filters)) ?>">Exporter Excel</a>
+            <?php if (can('export_reports')): ?><a class="btn btn-light" href="<?= url('/reports/export?' . http_build_query($filters)) ?>">Exporter Excel</a><?php endif; ?>
         </div>
     </div>
 
-    <form method="GET" action="<?= url('/reports') ?>" class="grid grid-3">
+    <form method="GET" action="<?= url('/reports') ?>" class="grid grid-3" data-loading-form>
+        <?= get_form_route('/reports') ?>
         <div>
-            <label>Annee</label>
+            <label>Année</label>
             <input type="number" name="year" value="<?= e((string) $filters['year']) ?>">
         </div>
         <div>
@@ -46,7 +47,8 @@
                 </select>
             </div>
         <?php endif; ?>
-        <div style="align-self:end"><button type="submit">Appliquer</button></div>
+        <div style="align-self:end"><button type="submit">Appliquer</button><a class="btn btn-light" href="<?= url('/reports') ?>">Réinitialiser</a>
+        </div>
     </form>
 </div>
 
@@ -63,7 +65,7 @@
     }
     ?>
     <div class="card">
-        <h2>Filtre agent applique</h2>
+        <h2>Affectations de l’agent</h2>
         <div class="info-grid">
             <div class="info-box">
                 <span>Agent</span>
@@ -74,23 +76,23 @@
                 <strong><?= e($filters['campaign'] ?: 'Toutes') ?></strong>
             </div>
             <div class="info-box">
-                <span>Donnees assignees</span>
+                <span>Données assignées</span>
                 <strong><?= e((string) $assignmentSummary['total']) ?></strong>
             </div>
             <div class="info-box">
-                <span>Premiere importation</span>
+                <span>Première importation</span>
                 <strong><?= e($assignmentSummary['first_imported_at'] ?: '-') ?></strong>
             </div>
             <div class="info-box">
-                <span>Derniere importation</span>
+                <span>Dernière importation</span>
                 <strong><?= e($assignmentSummary['last_imported_at'] ?: '-') ?></strong>
             </div>
             <div class="info-box">
-                <span>Premiere soumission</span>
+                <span>Première soumission</span>
                 <strong><?= e($assignmentSummary['first_submitted_at'] ?: '-') ?></strong>
             </div>
             <div class="info-box">
-                <span>Derniere soumission</span>
+                <span>Dernière soumission</span>
                 <strong><?= e($assignmentSummary['last_submitted_at'] ?: '-') ?></strong>
             </div>
         </div>
@@ -104,17 +106,17 @@
                 <th>Date</th>
                 <th>Campagne</th>
                 <th>Agent</th>
-                <th>Customer ID</th>
-                <th>Customer</th>
-                <th>Status</th>
-                <th>Reasons category</th>
-                <th>Reason type</th>
+                <th>Identifiant client</th>
+                <th>Client</th>
+                <th>Statut</th>
+                <th>Catégorie de motif</th>
+                <th>Motif</th>
                 <th>Tentatives</th>
                 <th>Action</th>
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($reports as $report): ?>
+            <?php foreach (array_slice($reports, 0, 50) as $report): ?>
                 <tr>
                     <td><?= e($report['call_date']) ?></td>
                     <td><?= e($report['extra_column_2']) ?></td>
@@ -132,7 +134,7 @@
                     <td><?= e($report['reason_type']) ?></td>
                     <td><?= e((string) $report['call_attempts']) ?></td>
                     <td>
-                        <?php if (auth()['role'] === 'agent' && (int) $report['agent_user_id'] === (int) auth()['id']): ?>
+                        <?php if (auth()['role'] === 'agent' && can('edit_reports') && (int) $report['agent_user_id'] === (int) auth()['id']): ?>
                             <a href="<?= url('/reports/edit?id=' . $report['id']) ?>">Modifier</a>
                         <?php else: ?>
                             -
@@ -143,3 +145,9 @@
         </tbody>
     </table>
 </div>
+
+<?php
+$hasNext = count($reports) > 50;
+$listPath = '/reports';
+require dirname(__DIR__) . '/partials/pagination.php';
+?>

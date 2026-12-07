@@ -14,11 +14,18 @@ class UserController extends Controller
     {
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('manage_users')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
+        }
+
+        $search = query_filters(['search'])['search'];
+        $users = (new User())->allVisibleFor(auth());
+        if ($search !== '') {
+            $users = array_filter($users, static fn (array $row): bool => mb_stripos($row['full_name'] . ' ' . $row['email'], $search) !== false);
         }
 
         $this->view('users/index', [
-            'users' => (new User())->allVisibleFor(auth()),
+            'users' => $users,
+            'search' => $search,
         ]);
     }
 
@@ -26,7 +33,7 @@ class UserController extends Controller
     {
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('manage_users')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $this->view('users/form', [
@@ -71,6 +78,7 @@ class UserController extends Controller
                 'create_reports' => isset($_POST['permissions']['create_reports']),
                 'edit_reports' => isset($_POST['permissions']['edit_reports']),
                 'export_reports' => isset($_POST['permissions']['export_reports']),
+                'edit_customer_start_date' => $role === 'admin' && isset($_POST['permissions']['edit_customer_start_date']),
             ],
         ]);
 
@@ -89,7 +97,7 @@ class UserController extends Controller
     {
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('manage_users')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $user = (new User())->findById((int) ($_GET['id'] ?? 0));
@@ -110,7 +118,7 @@ class UserController extends Controller
 
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('manage_users')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $userModel = new User();
@@ -144,6 +152,7 @@ class UserController extends Controller
                 'create_reports' => isset($_POST['permissions']['create_reports']),
                 'edit_reports' => isset($_POST['permissions']['edit_reports']),
                 'export_reports' => isset($_POST['permissions']['export_reports']),
+                'edit_customer_start_date' => $role === 'admin' && isset($_POST['permissions']['edit_customer_start_date']),
             ],
         ]);
 
@@ -157,7 +166,7 @@ class UserController extends Controller
 
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('manage_users')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $currentUser = auth();
@@ -185,16 +194,23 @@ class UserController extends Controller
 
         if (!in_array(auth()['role'], ['admin', 'super_user'], true) || !can('manage_users')) {
             http_response_code(403);
-            exit('Acces refuse');
+            exit('Accès refusé');
         }
 
         $userId = (int) ($_POST['user_id'] ?? 0);
-        (new User())->syncPermissions($userId, [
+        $model = new User();
+        $user = $model->findById($userId);
+        if (!$user || !$this->canEditUser($user)) {
+            http_response_code(403);
+            exit('Modification non autorisée');
+        }
+        $model->syncPermissions($userId, [
             'view_dashboard' => isset($_POST['permissions']['view_dashboard']),
             'view_reports' => isset($_POST['permissions']['view_reports']),
             'create_reports' => isset($_POST['permissions']['create_reports']),
             'edit_reports' => isset($_POST['permissions']['edit_reports']),
             'export_reports' => isset($_POST['permissions']['export_reports']),
+            'edit_customer_start_date' => $user['role'] === 'admin' && ($user['permissions']['edit_customer_start_date'] ?? true),
         ]);
 
         flash('success', 'Permissions mises a jour.');

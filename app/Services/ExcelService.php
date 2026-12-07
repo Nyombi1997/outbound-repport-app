@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Report;
+use App\Core\Database;
 use App\Models\Customer;
 use App\Models\Lookup;
 use App\Models\User;
@@ -36,11 +37,12 @@ class ExcelService
         }
 
         if ($headers !== config('reporting.import_headers')) {
-            return ['success' => false, 'message' => 'Les entetes de la premiere feuille ne correspondent pas a la structure attendue.'];
+            return ['success' => false, 'message' => 'Les en-têtes de la première feuille ne correspondent pas à la structure attendue.'];
         }
 
         $model = new Report();
         $userModel = new User();
+        $customerModel = new Customer();
 
         foreach (array_slice($rows, 1) as $row) {
             if (trim((string) ($row[0] ?? '')) === '') {
@@ -51,7 +53,7 @@ class ExcelService
             $agentName = trim((string) ($row[4] ?? ''));
             $agent = $agentName !== '' ? $userModel->findByFullName($agentName) : null;
 
-            $model->create([
+            $payload = [
                 'agent_user_id' => (int) ($agent['id'] ?? $importedBy),
                 'call_date' => $callDate->format('Y-m-d'),
                 'year' => (int) ($row[1] ?: $callDate->format('Y')),
@@ -80,10 +82,14 @@ class ExcelService
                 'ont_serial_number' => (string) ($row[24] ?? ''),
                 'extra_column_2' => (string) ($row[25] ?? ''),
                 'source' => 'excel_import',
-            ]);
+            ];
+            Database::transaction(static function () use ($model, $customerModel, $payload, $importedBy): void {
+                $id = $model->create($payload);
+                $customerModel->syncFromReport($payload, 'report_import', $id, $importedBy);
+            });
         }
 
-        return ['success' => true, 'message' => 'Import Excel termine avec succes.'];
+        return ['success' => true, 'message' => 'Import Excel terminé avec succès.'];
     }
 
     public function export(array $reports): void
@@ -152,7 +158,7 @@ class ExcelService
         if ($missing !== []) {
             return [
                 'success' => false,
-                'message' => 'Le fichier est trop different du modele SQL attendu. Entetes manquantes: ' . implode(', ', $missing),
+                'message' => 'Le fichier est trop different du modele SQL attendu. En-têtes manquants: ' . implode(', ', $missing),
             ];
         }
 
@@ -201,24 +207,25 @@ class ExcelService
             }
 
             try {
-                $existing = $workItem->findImportMatch($data['customer_id'] ?? '', $data['service_id'] ?? '');
-                if ($existing) {
-                    $workItem->updateImportData((int) $existing['id'], $data);
-                    $customerModel->syncFromWorkItem($data, (int) $existing['id'], $importedBy);
-                    $updated++;
-                    continue;
-                }
-
-                $workItemId = $workItem->create($data);
-                $customerModel->syncFromWorkItem($data, $workItemId, $importedBy);
-                $created++;
+                $wasUpdated = Database::transaction(static function () use ($workItem, $customerModel, $data, $importedBy): bool {
+                    $existing = $workItem->findImportMatch($data['customer_id'] ?? '', $data['service_id'] ?? '');
+                    if ($existing) {
+                        $id = (int) $existing['id'];
+                        $workItem->updateImportData($id, $data);
+                    } else {
+                        $id = $workItem->create($data);
+                    }
+                    $customerModel->syncFromWorkItem($data, $id, $importedBy);
+                    return $existing !== null;
+                });
+                $wasUpdated ? $updated++ : $created++;
             } catch (\Throwable $exception) {
                 $ignored++;
                 $errors[] = "Ligne {$lineNumber}: " . $exception->getMessage();
             }
         }
 
-        $message = "{$created} ligne(s) importee(s), {$updated} mise(s) a jour, {$ignored} ignoree(s).";
+        $message = "{$created} ligne(s) importée(s), {$updated} mise(s) à jour, {$ignored} ignorée(s).";
         if ($errors !== []) {
             $message .= ' Erreurs: ' . implode(' ', array_slice($errors, 0, 5));
         }
@@ -296,11 +303,14 @@ class ExcelService
             return ExcelDate::excelToDateTimeObject((float) $value)->format('Y-m-d');
         }
 
-        try {
-            return (new DateTime((string) $value))->format('Y-m-d');
-        } catch (\Throwable) {
-            return null;
+        $value = trim((string) $value);
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'Y-m-d H:i:s'] as $format) {
+            $date = DateTime::createFromFormat('!' . $format, $value);
+            if ($date && $date->format($format) === $value) {
+                return $date->format('Y-m-d');
+            }
         }
+        return null;
     }
 
     private function isEmptyRow(array $row): bool
