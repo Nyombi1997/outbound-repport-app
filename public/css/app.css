@@ -35,7 +35,7 @@ button, .btn { background: var(--accent); color: white; border: none; cursor: po
 .password-row, .password-field { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
 .password-toggle { min-width: 48px; padding-left: 12px; padding-right: 12px; }
 .checkbox-line { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 400; }
-.checkbox-line input { width: auto; }
+.checkbox-line input, input[data-assignment-item], input[data-select-page] { width: auto; }
 .table-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px; border-bottom: 1px solid var(--line); font-size: 14px; text-align: left; vertical-align: top; }

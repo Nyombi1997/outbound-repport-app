@@ -19,6 +19,9 @@ class CustomerLifetime
 
     public const TYPES = [
         'start' => 'Début de la relation',
+        'first_seen' => 'Première présence dans le système',
+        'assignment' => 'Affectation',
+        'reassignment' => 'Réaffectation',
         'import' => 'Importation du client',
         'report' => 'Rapport',
         'package' => 'Changement de package',
@@ -41,6 +44,8 @@ class CustomerLifetime
         'contact_number' => ['profile', 'Téléphone'],
         'email_address' => ['profile', 'Adresse e-mail'],
         'customer_address' => ['profile', 'Adresse'],
+        'days_since_last_top_up' => ['profile', 'Jours depuis la dernière recharge'],
+        'customer_key' => ['profile', 'Référence client'],
         'start_date' => ['profile', 'Date de début importée'],
     ];
 
@@ -54,7 +59,7 @@ class CustomerLifetime
             ? $value : null;
     }
 
-    public function events(array $history, array $items, array $reports, ?string $start): array
+    public function events(array $history, array $items, array $reports, ?string $start, ?string $firstSeen = null): array
     {
         $events = [];
         $add = static function (string $type, string $date, array $context = [], array $details = []) use (&$events): void {
@@ -68,7 +73,12 @@ class CustomerLifetime
             $add('start', $start);
         }
 
+        if ($firstSeen) {
+            $add('first_seen', $firstSeen, [], ['Source' => 'Date de création de la fiche']);
+        }
+
         $imports = [];
+        $assignments = [];
         $snapshot = [];
         $importAgents = array_column($items, 'assigned_agent', 'assigned_user_id');
         $reportSnapshots = [];
@@ -95,9 +105,23 @@ class CustomerLifetime
                         'Ancien niveau' => self::SATISFACTION[$previous['satisfaction_level'] ?? 0],
                         'Nouveau niveau' => self::SATISFACTION[$data['satisfaction_level'] ?? 0],
                         'Source' => 'Modification du rapport',
+                        'Modifié par' => $row['created_by_name'],
                     ]);
                 }
-                $reportSnapshots[$id] = $data;
+                $reportSnapshots[$id] = $data + $previous;
+                continue;
+            }
+            if (in_array($row['source'], ['assignment', 'reassignment'], true)) {
+                $assignments[(int) $row['work_item_id']] = true;
+                $add($row['source'], $date, [
+                    'campaign' => (string) ($data['campaign'] ?? ''),
+                    'agent' => (string) ($data['assigned_user_id'] ?? ''),
+                    'agent_label' => $importAgents[$data['assigned_user_id'] ?? ''] ?? '',
+                ], [
+                    'Source' => empty($data['source_file']) ? 'Gestion des affectations' : 'Importation Excel',
+                    'Effectuée par' => $row['created_by_name'],
+                    'Ancien agent' => $importAgents[$data['previous_agent_id'] ?? ''] ?? '',
+                ]);
                 continue;
             }
             if ($row['source'] !== 'work_item_import') {
@@ -122,9 +146,11 @@ class CustomerLifetime
                 if ($field === 'start_date' && self::validDate($value) === null) {
                     continue;
                 }
-                if (array_key_exists($field, $snapshot) && $value !== $snapshot[$field]) {
+                $change = $data['changes'][$field] ?? null;
+                if ($change !== null || (!isset($data['changes']) && array_key_exists($field, $snapshot) && $value !== $snapshot[$field])) {
                     $add($type, $date, $context, [
-                        'Champ' => $label, 'Ancienne valeur' => $snapshot[$field],
+                        'Champ' => $label, 'Ancienne valeur' => $change !== null ? $change['before'] : $snapshot[$field],
+                        'Modifié par' => $row['created_by_name'],
                         'Nouvelle valeur' => $value, 'Source' => 'Importation du client',
                     ]);
                 }
@@ -133,7 +159,13 @@ class CustomerLifetime
         }
 
         foreach ($items as $item) {
-            if (!isset($imports[(int) $item['id']])) {
+            if (!isset($assignments[(int) $item['id']])) {
+                $add('assignment', $item['created_at'], [
+                    'campaign' => $item['campaign'], 'agent' => (string) $item['assigned_user_id'],
+                    'agent_label' => $item['assigned_agent'],
+                ], ['Effectuée par' => $item['assignment_author'] ?? '']);
+            }
+            if (!isset($imports[(int) $item['id']]) && !empty($item['source_file'])) {
                 $add('import', $item['imported_at'] ?? $item['created_at'], [
                     'campaign' => $item['campaign'],
                     'agent' => (string) $item['assigned_user_id'],
@@ -156,7 +188,13 @@ class CustomerLifetime
             $context['status'] = (string) ($reportSnapshots[(int) $report['id']]['customer_status'] ?? '');
             $date = $report['call_date'];
             $add('report', $date, $context, [
+                'Nom du client' => $report['customer_name'],
+                'Package' => $report['package_name'],
+                'Adresse au moment du rapport' => $report['extra_column_3'],
+                'Contact' => $report['contact'],
                 'Statut de l’appel' => $report['call_status'],
+                'Catégorie du motif' => $report['reason_category'],
+                'Motif complémentaire' => $report['reason_type2'],
                 'Motif' => $report['reason_type'],
                 'Commentaire' => $report['customer_feedback'],
                 'Appréciation' => self::SATISFACTION[$level],

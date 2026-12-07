@@ -76,7 +76,7 @@
                 <strong><?= e($filters['campaign'] ?: 'Toutes') ?></strong>
             </div>
             <div class="info-box">
-                <span>Données assignées</span>
+                <span>Affectations</span>
                 <strong><?= e((string) $assignmentSummary['total']) ?></strong>
             </div>
             <div class="info-box">

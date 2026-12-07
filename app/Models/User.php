@@ -10,10 +10,29 @@ class User extends Model
 {
     protected string $table = 'users';
 
+    public static function normalizeEmail(string $email): string
+    {
+        return mb_strtolower(trim($email), 'UTF-8');
+    }
+
+    private function validateEmail(string $email, int $except = 0): string
+    {
+        $email = self::normalizeEmail($email);
+        if (strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new \DomainException('Indiquez une adresse e-mail valide.');
+        }
+        $stmt = $this->db()->prepare('SELECT 1 FROM users WHERE normalized_email = ? AND id <> ?');
+        $stmt->execute([$email, $except]);
+        if ($stmt->fetchColumn()) {
+            throw new \DomainException('Cette adresse e-mail est déjà utilisée.');
+        }
+        return $email;
+    }
+
     public function findByEmail(string $email): ?array
     {
-        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE email = :email{$this->notDeletedSql()} LIMIT 1");
-        $stmt->execute(['email' => $email]);
+        $stmt = $this->db()->prepare("SELECT * FROM {$this->table} WHERE normalized_email = :email{$this->notDeletedSql()} LIMIT 1");
+        $stmt->execute(['email' => self::normalizeEmail($email)]);
         $user = $stmt->fetch() ?: null;
         if (!$user) {
             return null;
@@ -82,6 +101,7 @@ class User extends Model
 
     public function create(array $data): int
     {
+        $data['email'] = $this->validateEmail($data['email']);
         $permissions = $data['permissions'] ?? $this->defaultPermissions($data['role']);
         unset($data['permissions']);
 
@@ -89,7 +109,14 @@ class User extends Model
             "INSERT INTO {$this->table} (full_name, email, password_hash, role, is_active, welcome_email_sent_at, created_at, updated_at)
              VALUES (:full_name, :email, :password_hash, :role, :is_active, :welcome_email_sent_at, NOW(), NOW())"
         );
-        $stmt->execute($data);
+        try {
+            $stmt->execute($data);
+        } catch (\PDOException $exception) {
+            if (($exception->errorInfo[1] ?? null) === 1062) {
+                throw new \DomainException('Cette adresse e-mail est déjà utilisée.', 0, $exception);
+            }
+            throw $exception;
+        }
         $userId = (int) $this->db()->lastInsertId();
         $this->syncPermissions($userId, $permissions);
         return $userId;
@@ -97,6 +124,7 @@ class User extends Model
 
     public function updateUser(int $userId, array $data): void
     {
+        $data['email'] = $this->validateEmail($data['email'], $userId);
         $permissions = $data['permissions'] ?? null;
         unset($data['permissions']);
 
@@ -119,7 +147,14 @@ class User extends Model
              SET " . implode(', ', $assignments) . ", updated_at = NOW()
              WHERE id = :id"
         );
-        $stmt->execute($data);
+        try {
+            $stmt->execute($data);
+        } catch (\PDOException $exception) {
+            if (($exception->errorInfo[1] ?? null) === 1062) {
+                throw new \DomainException('Cette adresse e-mail est déjà utilisée.', 0, $exception);
+            }
+            throw $exception;
+        }
 
         if (is_array($permissions)) {
             $this->syncPermissions($userId, $permissions);

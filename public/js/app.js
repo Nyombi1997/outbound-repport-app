@@ -118,26 +118,74 @@
         });
     });
 
+    async function confirmAssignment(message) {
+        if (!window.Swal) return window.confirm(message);
+        return (await Swal.fire({
+            icon: 'question', text: message, showCancelButton: true,
+            confirmButtonText: 'Confirmer', cancelButtonText: 'Annuler',
+        })).isConfirmed;
+    }
+
+    document.querySelectorAll('[data-assignment-form]').forEach((form) => {
+        const boxes = Array.from(document.querySelectorAll(`[form="${form.id}"][data-assignment-item]`));
+        const page = document.querySelector(`[form="${form.id}"][data-select-page]`);
+        const all = form.elements.all_results;
+        const total = Number(form.dataset.resultCount || 0);
+        const count = () => all?.value === '1' ? total : boxes.filter((box) => box.checked).length;
+        const update = () => {
+            if (page) {
+                page.checked = boxes.length > 0 && boxes.every((box) => box.checked);
+                page.indeterminate = !page.checked && boxes.some((box) => box.checked);
+            }
+            form.querySelector('[data-selected-count]').textContent = `${count()} sélectionné(s)`;
+            form.querySelector('[type="submit"]').disabled = count() === 0;
+        };
+        page?.addEventListener('change', () => {
+            all.value = '0';
+            boxes.forEach((box) => { box.checked = page.checked; });
+            update();
+        });
+        boxes.forEach((box) => box.addEventListener('change', () => {
+            if (all) all.value = '0';
+            update();
+        }));
+        const selectResults = form.querySelector('[data-select-results]');
+        if (selectResults) {
+            selectResults.disabled = total === 0;
+            selectResults.addEventListener('click', async () => {
+                if (!await confirmAssignment(`Sélectionner les ${total} clients correspondant aux filtres actifs ?`)) return;
+                all.value = '1';
+                boxes.forEach((box) => { box.checked = true; });
+                update();
+            });
+        }
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!count()) return;
+            const agent = form.elements.assigned_user_id.selectedOptions[0].textContent.trim();
+            const campaign = form.elements.target_campaign?.value;
+            const scope = campaign ? ` pour la campagne « ${campaign} »` : '';
+            const transfer = form.elements.transfer?.checked ? ' Les tâches en conflit seront réaffectées.' : '';
+            if (!await confirmAssignment(`Confirmer l’affectation de ${count()} élément(s) à ${agent}${scope} ?${transfer}`)) return;
+            showLoading();
+            form.submit();
+        });
+        update();
+    });
+
     document.querySelectorAll('[data-loading-form]').forEach((form) => {
-        form.addEventListener('submit', (event) => {
+        form.addEventListener('submit', async (event) => {
             if (!form.checkValidity()) {
                 return;
             }
 
             if (form.hasAttribute('data-work-import-form')) {
-                const campaign = form.querySelector('[name="campaign"]');
-                const agent = form.querySelector('[name="assigned_user_id"]');
-                if (!campaign || !agent || campaign.value.trim() === '' || agent.value.trim() === '') {
-                    event.preventDefault();
-                    if (window.Swal) {
-                        Swal.fire({
-                            icon: 'error',
-                            text: 'Choisissez une campagne et un agent avant l’importation.',
-                            confirmButtonColor: '#006d77'
-                        });
-                    }
-                    return;
-                }
+                event.preventDefault();
+                const transfer = form.elements.transfer?.checked ? ' Les tâches en conflit seront réaffectées.' : '';
+                if (!await confirmAssignment('Importer le fichier et affecter les clients à cet agent pour la campagne sélectionnée ?' + transfer)) return;
+                showLoading();
+                form.submit();
+                return;
             }
 
             showLoading();

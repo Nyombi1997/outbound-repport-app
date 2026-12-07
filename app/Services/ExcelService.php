@@ -7,7 +7,6 @@ namespace App\Services;
 use App\Models\Report;
 use App\Core\Database;
 use App\Models\Customer;
-use App\Models\Lookup;
 use App\Models\User;
 use DateTime;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -96,6 +95,9 @@ class ExcelService
     {
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
+        \PhpOffice\PhpSpreadsheet\Cell\Cell::setValueBinder(
+            (new \PhpOffice\PhpSpreadsheet\Cell\StringValueBinder())->setNumericConversion(false)->setNullConversion(false)
+        );
         $sheet->fromArray(config('reporting.import_headers'), null, 'A1');
 
         $rowNumber = 2;
@@ -140,9 +142,13 @@ class ExcelService
         exit;
     }
 
-    public function importWorkItems(string $filePath, int $assignedUserId, int $importedBy, string $campaign, string $sourceFile = ''): array
+    public function importWorkItems(string $filePath, int $assignedUserId, int $importedBy, string $campaign, string $sourceFile = '', bool $transfer = false): array
     {
-        $spreadsheet = IOFactory::load($filePath);
+        try {
+            $spreadsheet = IOFactory::load($filePath);
+        } catch (\PhpOffice\PhpSpreadsheet\Reader\Exception) {
+            return ['success' => false, 'message' => 'Le fichier Excel est illisible.'];
+        }
         $sheet = $spreadsheet->getSheet(0);
         $rows = $sheet->toArray(null, true, true, false);
 
@@ -158,13 +164,16 @@ class ExcelService
         if ($missing !== []) {
             return [
                 'success' => false,
-                'message' => 'Le fichier est trop different du modele SQL attendu. En-têtes manquants: ' . implode(', ', $missing),
+                'message' => 'Colonnes manquantes dans le fichier Excel — ' . implode(', ', $missing),
             ];
         }
 
-        $workItem = new \App\Models\WorkItem();
-        $customerModel = new Customer();
-        $lookup = new Lookup();
+        $assignments = new AssignmentService();
+        try {
+            $campaign = $assignments->destination($assignedUserId, $campaign);
+        } catch (\DomainException $exception) {
+            return ['success' => false, 'message' => $exception->getMessage()];
+        }
         $columns = config('reporting.work_item_columns');
         $created = 0;
         $updated = 0;
@@ -179,13 +188,7 @@ class ExcelService
             }
 
             $data = [
-                'assigned_user_id' => $assignedUserId,
-                'imported_by' => $importedBy,
-                'campaign' => $campaign,
                 'source_file' => $sourceFile !== '' ? $sourceFile : basename($filePath),
-                'customer_key' => '',
-                'progress_status' => 'pending',
-                'imported_at' => date('Y-m-d H:i:s'),
             ];
 
             foreach ($columns as $header => $column) {
@@ -195,43 +198,32 @@ class ExcelService
                     : trim((string) $value);
             }
 
-            $data['days_since_last_top_up'] = (int) ($data['days_since_last_top_up'] ?: 0);
-            if (!empty($data['gpon_plan'])) {
-                $lookup->createIfMissing('package', (string) $data['gpon_plan']);
-            }
-
-            if (($data['customer_id'] ?? '') === '' && ($data['service_id'] ?? '') === '') {
+            if (($data['customer_id'] ?? '') === '') {
                 $ignored++;
-                $errors[] = "Ligne {$lineNumber}: Customer ID ou Service ID obligatoire.";
+                $errors[] = "Ligne {$lineNumber} — Identifiant client obligatoire.";
                 continue;
             }
 
             try {
-                $wasUpdated = Database::transaction(static function () use ($workItem, $customerModel, $data, $importedBy): bool {
-                    $existing = $workItem->findImportMatch($data['customer_id'] ?? '', $data['service_id'] ?? '');
-                    if ($existing) {
-                        $id = (int) $existing['id'];
-                        $workItem->updateImportData($id, $data);
-                    } else {
-                        $id = $workItem->create($data);
-                    }
-                    $customerModel->syncFromWorkItem($data, $id, $importedBy);
-                    return $existing !== null;
-                });
-                $wasUpdated ? $updated++ : $created++;
-            } catch (\Throwable $exception) {
+                $new = $assignments->assign($data['customer_id'], $assignedUserId, $campaign, $importedBy, $transfer, $data);
+                $new ? $created++ : $updated++;
+            } catch (\DomainException $exception) {
                 $ignored++;
-                $errors[] = "Ligne {$lineNumber}: " . $exception->getMessage();
+                $errors[] = "Ligne {$lineNumber} — " . $exception->getMessage();
+            } catch (\PDOException $exception) {
+                $ignored++;
+                error_log('Importation de la base de travail — erreur SQL ' . $exception->getCode());
+                $errors[] = "Ligne {$lineNumber} — Les données n’ont pas pu être enregistrées.";
             }
         }
 
         $message = "{$created} ligne(s) importée(s), {$updated} mise(s) à jour, {$ignored} ignorée(s).";
         if ($errors !== []) {
-            $message .= ' Erreurs: ' . implode(' ', array_slice($errors, 0, 5));
+            $message .= ' Détails — ' . implode(' ', array_slice($errors, 0, 5));
         }
 
         return [
-            'success' => true,
+            'success' => $created + $updated > 0,
             'message' => $message,
             'count' => $created + $updated,
             'created' => $created,

@@ -6,8 +6,6 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\Lookup;
-use App\Models\Report;
-use App\Models\WorkItem;
 
 class LookupController extends Controller
 {
@@ -92,11 +90,9 @@ class LookupController extends Controller
             exit('Campagne introuvable');
         }
 
-        (new Report())->deleteByCampaign($row['value']);
-        (new WorkItem())->deleteByCampaign($row['value']);
         $lookup->delete((int) $row['id']);
 
-        flash('success', 'Campagne, rapports et base importee lies supprimes.');
+        flash('success', 'Campagne retirée du paramétrage.');
         $this->redirect('/campaigns');
     }
 

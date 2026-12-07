@@ -2,17 +2,17 @@
 $reportData = $report ?? [];
 $monthNames = [
     1 => 'janvier',
-    2 => 'fevrier',
+    2 => 'février',
     3 => 'mars',
     4 => 'avril',
     5 => 'mai',
     6 => 'juin',
     7 => 'juillet',
-    8 => 'aout',
+    8 => 'août',
     9 => 'septembre',
     10 => 'octobre',
     11 => 'novembre',
-    12 => 'decembre',
+    12 => 'décembre',
 ];
 $formatDrcPhone = static function (?string $phone): string {
     $raw = trim((string) $phone);
@@ -41,7 +41,7 @@ if (!$report && !empty($workItem)) {
         'customer_id' => $workItem['customer_id'] ?? '',
         'customer_name' => $workItem['customer_name'] ?? '',
         'package_name' => $workItem['gpon_plan'] ?? '',
-        'category' => trim((string) ($workItem['days_since_last_top_up'] ?? '')) . ' Days',
+        'category' => trim((string) ($workItem['days_since_last_top_up'] ?? '')) . ' jours',
         'contact' => $formatDrcPhone($workItem['contact_number'] ?? ''),
         'ont_serial_number' => $workItem['ont_serial_number'] ?? '',
         'extra_column_2' => $workItem['campaign'] ?? '',
@@ -55,15 +55,15 @@ if (!empty($reportData['work_item_customer_address']) && empty($reportData['extr
 
 $automaticFields = [
     'Campagne' => $reportData['extra_column_2'] ?? '',
-    'Date appel' => $reportData['call_date'] ?? date('Y-m-d'),
+    'Date d’appel' => $reportData['call_date'] ?? date('Y-m-d'),
     'Année' => (string) ($reportData['year'] ?? date('Y')),
     'Mois' => $reportData['month_label'] ?? $monthNames[(int) date('n')],
-    'Agent Name' => $reportData['agent_name'] ?? auth()['full_name'],
-    'Customer ID' => $reportData['customer_id'] ?? '',
-    'Customer Name' => $reportData['customer_name'] ?? '',
-    'Address' => $reportData['extra_column_3'] ?? '',
-    'Category' => $reportData['category'] ?? '',
-    'ONT serial number' => $reportData['ont_serial_number'] ?? '',
+    'Agent' => $reportData['agent_name'] ?? auth()['full_name'],
+    'Identifiant client' => $reportData['customer_id'] ?? '',
+    'Nom du client' => $reportData['customer_name'] ?? '',
+    'Adresse' => $reportData['extra_column_3'] ?? '',
+    'Catégorie' => $reportData['category'] ?? '',
+    'Numéro de série ONT' => $reportData['ont_serial_number'] ?? '',
 ];
 ?>
 
@@ -107,7 +107,7 @@ $automaticFields = [
                             <td><?= e($item['customer_id']) ?></td>
                             <td><?= e($item['customer_name']) ?></td>
                             <td><?= e($formatDrcPhone($item['contact_number'])) ?></td>
-                            <td><?= e((string) $item['days_since_last_top_up']) ?> Days</td>
+                            <td><?= e((string) $item['days_since_last_top_up']) ?> jours</td>
                             <td><span class="badge <?= $item['progress_status'] === 'completed' ? 'badge-ok' : 'badge-wait' ?>"><?= $item['progress_status'] === 'completed' ? 'Rapport fait' : 'En attente' ?></span></td>
                             <td>
                                 <?php if ($item['progress_status'] !== 'completed'): ?>
@@ -160,6 +160,9 @@ $automaticFields = [
                 <label>Package</label>
                 <select name="package_name">
                     <option value="">Choisir</option>
+                    <?php if (!empty($reportData['package_name']) && !in_array($reportData['package_name'], array_column($packages, 'value'), true)): ?>
+                        <option value="<?= e($reportData['package_name']) ?>" selected><?= e($reportData['package_name']) ?></option>
+                    <?php endif; ?>
                     <?php foreach ($packages as $package): ?>
                         <option value="<?= e($package['value']) ?>" <?= ($reportData['package_name'] ?? '') === $package['value'] ? 'selected' : '' ?>><?= e($package['value']) ?></option>
                     <?php endforeach; ?>

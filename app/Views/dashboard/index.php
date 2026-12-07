@@ -47,6 +47,10 @@
 </div>
 
 <div class="stats">
+    <?php foreach (['customers' => (array_filter($filters) ? 'Clients uniques affectés' : 'Clients uniques'), 'total' => 'Affectations', 'pending' => 'Tâches en attente',
+        'completed' => 'Tâches terminées'] as $key => $label): ?>
+        <div class="stat"><strong><?= e($label) ?></strong><div><?= (int) $metrics[$key] ?></div></div>
+    <?php endforeach; ?>
     <div class="stat"><strong>Total rapports</strong><div><?= $reportTotal ?></div></div>
     <div class="stat"><strong>Catégories</strong><div><?= count($reasonCategorySummary) ?></div></div>
     <div class="stat"><strong>Total types</strong><div><?= count($reasonTypeSummary) ?></div></div>
@@ -132,4 +136,30 @@
             </table>
         </div>
     </div>
+</div>
+
+
+<div class="card table-wrap">
+    <h2>Taux de traitement par campagne</h2>
+    <table>
+        <thead><tr><th>Campagne</th><th>Affectations</th><th>Terminées</th><th>Progression</th></tr></thead>
+        <tbody>
+            <?php foreach ($campaignProgress as $row): ?>
+                <tr><td><?= e($row['label']) ?></td><td><?= (int) $row['total'] ?></td>
+                    <td><?= (int) $row['completed'] ?></td><td><?= $row['percent'] ?> %</td></tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
+<div class="card table-wrap">
+    <h2>Évolution de la satisfaction</h2>
+    <table>
+        <thead><tr><th>Mois</th><th>Appréciations</th><th>Moyenne sur 5</th></tr></thead>
+        <tbody>
+            <?php foreach ($satisfactionTrend as $row): ?>
+                <tr><td><?= e($row['label']) ?></td><td><?= (int) $row['total'] ?></td>
+                    <td><?= number_format((float) $row['average'], 2, ',', ' ') ?></td></tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
 </div>

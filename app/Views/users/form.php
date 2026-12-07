@@ -16,7 +16,7 @@
             <input type="hidden" name="user_id" value="<?= e((string) $user['id']) ?>">
         <?php endif; ?>
         <div><label>Nom complet</label><input type="text" name="full_name" value="<?= e($user['full_name'] ?? '') ?>" required></div>
-        <div><label>Email</label><input type="email" name="email" value="<?= e($user['email'] ?? '') ?>" required></div>
+        <div><label>Adresse e-mail</label><input type="email" name="email" value="<?= e($user['email'] ?? '') ?>" required></div>
         <div>
             <label>Mot de passe</label>
             <div class="password-row">
@@ -36,9 +36,9 @@
             <label>Rôle</label>
             <select name="role">
                 <?php if (auth()['role'] === 'super_user'): ?>
-                    <option value="admin" <?= ($user['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option>
+                    <option value="admin" <?= ($user['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Administrateur</option>
                 <?php endif; ?>
-                <option value="agent" <?= ($user['role'] ?? 'agent') === 'agent' ? 'selected' : '' ?>>Utilisateur simple</option>
+                <option value="agent" <?= ($user['role'] ?? 'agent') === 'agent' ? 'selected' : '' ?>>Agent</option>
             </select>
         </div>
         <div>

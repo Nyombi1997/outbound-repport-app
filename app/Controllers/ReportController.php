@@ -33,7 +33,7 @@ class ReportController extends Controller
             'reportTotal' => (new Report())->countFiltered($filters, $user),
             'filters' => $filters,
             'users' => (new User())->allVisibleFor($user),
-            'campaigns' => $lookup->all('campaign'),
+            'campaigns' => $lookup->reportingCampaigns($user),
             'assignmentSummary' => !empty($filters['agent_user_id']) || $user['role'] === 'agent'
                 ? $workItemModel->assignmentSummary([
                     'agent_user_id' => $filters['agent_user_id'] ?: $user['id'],
@@ -51,8 +51,8 @@ class ReportController extends Controller
         }
 
         $lookup = new Lookup();
-        $workItem = !empty($_GET['work_item_id']) ? (new WorkItem())->find((int) $_GET['work_item_id']) : null;
-        if ($workItem && (int) $workItem['assigned_user_id'] !== (int) auth()['id']) {
+        $workItem = !empty($_GET['work_item_id']) ? (new WorkItem())->find((int) $_GET['work_item_id'], auth(), true) : null;
+        if (!empty($_GET['work_item_id']) && !$workItem) {
             http_response_code(404);
             exit('Base introuvable');
         }
@@ -62,7 +62,7 @@ class ReportController extends Controller
         if (!$workItem) {
             $workItems = (new WorkItem())->filter([
                 'agent_user_id' => auth()['id'],
-                'progress_status' => '',
+                'progress_status' => 'pending',
                 'campaign' => $selectedCampaign,
             ], auth());
         }
@@ -75,7 +75,7 @@ class ReportController extends Controller
             'callStatuses' => $lookup->all('call_status'),
             'reasonCategories' => $lookup->all('reason_category'),
             'reasonTypes' => $lookup->groupedReasonTypes(),
-            'campaigns' => $lookup->all('campaign'),
+            'campaigns' => $lookup->reportingCampaigns(auth()),
             'channels' => $lookup->all('channel'),
             'packages' => $lookup->all('package'),
             'areas' => $lookup->all('area'),
@@ -93,15 +93,10 @@ class ReportController extends Controller
             exit('Accès réservé aux utilisateurs simples');
         }
 
-        $workItem = !empty($_POST['work_item_id']) ? (new WorkItem())->find((int) $_POST['work_item_id']) : null;
-        if (!$workItem || (int) $workItem['assigned_user_id'] !== (int) auth()['id']) {
+        $workItem = !empty($_POST['work_item_id']) ? (new WorkItem())->find((int) $_POST['work_item_id'], auth(), true) : null;
+        if (!$workItem) {
             http_response_code(404);
             exit('Base introuvable');
-        }
-
-        if (($workItem['progress_status'] ?? '') === 'completed') {
-            flash('error', 'Cette ligne a déjà un rapport.');
-            $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
         }
 
         $payload = $this->reportPayload($workItem);
@@ -109,27 +104,33 @@ class ReportController extends Controller
         $payload['source'] = 'manual';
         $payload['work_item_id'] = (int) $workItem['id'];
 
-        $saved = Database::transaction(static function () use ($payload, $workItem): bool {
-            $agentId = (int) $payload['agent_user_id'];
-            if (!(new WorkItem())->markCompleted((int) $payload['work_item_id'], $agentId)) {
-                return false;
-            }
-            $reportId = (new Report())->create($payload);
-            (new Customer())->syncFromReport($payload, 'report_store', $reportId, $agentId, $workItem);
-            return true;
-        });
+        try {
+            $saved = Database::transaction(static function () use ($payload, $workItem): bool {
+                $agentId = (int) $payload['agent_user_id'];
+                if (!(new WorkItem())->markCompleted((int) $payload['work_item_id'], $agentId)) {
+                    return false;
+                }
+                $reportId = (new Report())->create($payload);
+                (new Customer())->syncFromReport($payload, 'report_store', $reportId, $agentId, $workItem);
+                return true;
+            });
+        } catch (\PDOException $exception) {
+            error_log('Enregistrement du rapport — erreur SQL ' . $exception->getCode());
+            flash('error', 'Le rapport n’a pas été enregistré. La tâche reste en attente.');
+            $this->redirect('/work-items');
+        }
         if (!$saved) {
             flash('error', 'Cette ligne n’est plus disponible pour la saisie.');
             $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
         }
 
         flash('success', 'Rapport enregistré avec succès.');
-        $this->redirect('/reports/create?campaign=' . urlencode($workItem['campaign']));
+        $this->redirect('/work-items?' . http_build_query(['campaign' => $workItem['campaign']]));
     }
 
     public function edit(): void
     {
-        $report = (new Report())->find((int) ($_GET['id'] ?? 0));
+        $report = (new Report())->find((int) ($_GET['id'] ?? 0), auth());
         $user = auth();
 
         if (!$report || !can('edit_reports') || ($user['role'] === 'agent' && (int) $report['agent_user_id'] !== (int) $user['id'])) {
@@ -158,7 +159,7 @@ class ReportController extends Controller
         verify_csrf();
 
         $id = (int) ($_POST['id'] ?? 0);
-        $report = (new Report())->find($id);
+        $report = (new Report())->find($id, auth());
         $user = auth();
 
         if (!$report || !can('edit_reports') || ($user['role'] === 'agent' && (int) $report['agent_user_id'] !== (int) $user['id'])) {
@@ -167,9 +168,14 @@ class ReportController extends Controller
         }
 
         $payload = $this->reportPayload();
+        if (!empty($report['work_item_id'])) {
+            foreach (['customer_id', 'customer_name', 'contact', 'ont_serial_number', 'extra_column_2', 'extra_column_3'] as $field) {
+                $payload[$field] = $report[$field];
+            }
+        }
         Database::transaction(static function () use ($id, $payload, $report): void {
             (new Report())->updateReport($id, $payload);
-            $workItem = !empty($report['work_item_id']) ? (new WorkItem())->find((int) $report['work_item_id']) : null;
+            $workItem = !empty($report['work_item_id']) ? (new WorkItem())->find((int) $report['work_item_id'], auth()) : null;
             (new Customer())->syncFromReport($payload, 'report_update', $id, (int) auth()['id'], $workItem);
         });
         flash('success', 'Rapport mis à jour.');
@@ -223,7 +229,7 @@ class ReportController extends Controller
         $callDate = $workItem ? new \DateTime() : new \DateTime($_POST['call_date'] ?? 'now');
         $monthLabel = $this->frenchMonth((int) $callDate->format('n'));
         $contact = $workItem ? $this->formatDrcPhone((string) ($workItem['contact_number'] ?? '')) : trim($_POST['contact'] ?? '');
-        $category = $workItem ? trim((string) ($workItem['days_since_last_top_up'] ?? '')) . ' Days' : trim($_POST['category'] ?? '');
+        $category = $workItem ? trim((string) ($workItem['days_since_last_top_up'] ?? '')) . ' jours' : trim($_POST['category'] ?? '');
 
         $level = $_POST['satisfaction_level'] ?? '';
         if (!is_string($level) || ($level !== '' && !in_array($level, ['1', '2', '3', '4', '5'], true))) {
@@ -240,7 +246,7 @@ class ReportController extends Controller
             'agent_name' => $workItem ? auth()['full_name'] : trim($_POST['agent_name'] ?? auth()['full_name']),
             'customer_id' => $workItem ? trim((string) ($workItem['customer_id'] ?? '')) : trim($_POST['customer_id'] ?? ''),
             'customer_name' => $workItem ? trim((string) ($workItem['customer_name'] ?? '')) : trim($_POST['customer_name'] ?? ''),
-            'package_name' => trim($_POST['package_name'] ?? ''),
+            'package_name' => trim($_POST['package_name'] ?? ($workItem['gpon_plan'] ?? '')),
             'area' => trim($_POST['area'] ?? ''),
             'category' => $category,
             'month_code' => '',

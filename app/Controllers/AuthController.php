@@ -26,12 +26,12 @@ class AuthController extends Controller
 
         $ok = (new AuthService())->attempt(trim($_POST['email'] ?? ''), $_POST['password'] ?? '');
         if (!$ok) {
-            flash('error', 'Email ou mot de passe invalide.');
+            flash('error', 'Adresse e-mail ou mot de passe invalide.');
             $this->redirect('/login');
         }
 
         clear_old();
-        flash('success', 'Connexion reussie.');
+        flash('success', 'Connexion réussie.');
         flash('success_timer', 500);
 
         $user = auth();
@@ -42,7 +42,7 @@ class AuthController extends Controller
     {
         (new AuthService())->logout();
         session_start();
-        flash('success', 'Vous etes deconnecte.');
+        flash('success', 'Vous êtes déconnecté.');
         $this->redirect('/login');
     }
 }

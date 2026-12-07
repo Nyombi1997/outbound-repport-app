@@ -19,7 +19,7 @@
         <thead>
             <tr>
                 <th>Nom</th>
-                <th>Email</th>
+                <th>Adresse e-mail</th>
                 <th>Rôle</th>
                 <th>Actif</th>
                 <th>Première connexion</th>

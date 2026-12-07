@@ -9,14 +9,35 @@ use App\Services\CustomerLifetime;
 
 class Customer extends Model
 {
+    public const PROFILE_FIELDS = [
+        'customer_key', 'customer_name', 'service_id', 'gpon_plan', 'ont_serial_number', 'start_date',
+        'email_address', 'contact_number', 'customer_address', 'last_top_up_expiry', 'days_since_last_top_up',
+        'customer_status', 'manual_start_date',
+    ];
+
     protected string $table = 'customers';
+
+    public function countFiltered(array $filters, array $user): int
+    {
+        [$where, $params] = $this->listCriteria($filters, $user);
+        $stmt = $this->db()->prepare('SELECT COUNT(*) FROM customers c WHERE ' . implode(' AND ', $where));
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
 
     public function all(array $filters, array $user, ?int $page = null): array
     {
-        if (!$this->tableExists($this->table)) {
-            return [];
-        }
+        [$where, $params] = $this->listCriteria($filters, $user);
+        $stmt = $this->db()->prepare(
+            "SELECT c.* FROM customers c WHERE " . implode(' AND ', $where) .
+            " ORDER BY c.updated_at DESC, c.id DESC" . ($page === null ? '' : ' LIMIT 51 OFFSET ' . (($page - 1) * 50))
+        );
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
 
+    private function listCriteria(array $filters, array $user): array
+    {
         [$where, $params] = $this->buildAccessWhere($user, 'c.');
 
         if (!empty($filters['customer_id'])) {
@@ -30,19 +51,20 @@ class Customer extends Model
         }
 
         if (!empty($filters['campaign'])) {
-            $where[] = 'c.campaign = :campaign';
-            $params['campaign'] = $filters['campaign'];
+            $agentScope = $user['role'] === 'agent';
+            $where[] = "(EXISTS (SELECT 1 FROM work_items wc WHERE wc.customer_id = c.customer_id AND wc.campaign = :work_campaign"
+                . ($agentScope ? ' AND wc.assigned_user_id = :campaign_agent' : '') . ')
+                OR EXISTS (SELECT 1 FROM reports rc WHERE rc.customer_id = c.customer_id AND rc.extra_column_2 = :report_campaign'
+                . ($agentScope ? ' AND rc.agent_user_id = :campaign_report_agent' : '') . '))';
+            if ($agentScope) {
+                $params['campaign_agent'] = $user['id'];
+                $params['campaign_report_agent'] = $user['id'];
+            }
+            $params['work_campaign'] = $filters['campaign'];
+            $params['report_campaign'] = $filters['campaign'];
         }
 
-        $stmt = $this->db()->prepare(
-            "SELECT c.*
-             FROM {$this->table} c
-             WHERE " . implode(' AND ', $where) . "
-             ORDER BY c.updated_at DESC, c.id DESC" . ($page === null ? '' : ' LIMIT 51 OFFSET ' . (($page - 1) * 50))
-        );
-        $stmt->execute($params);
-
-        return $stmt->fetchAll();
+        return [$where, $params];
     }
 
     public function findForUser(string $customerId, array $user): ?array
@@ -56,7 +78,10 @@ class Customer extends Model
         $params['customer_id'] = $customerId;
 
         $stmt = $this->db()->prepare(
-            "SELECT c.*
+            "SELECT c.*, LEAST(c.created_at,
+                COALESCE((SELECT MIN(w.created_at) FROM work_items w WHERE w.customer_id = c.customer_id), c.created_at),
+                COALESCE((SELECT MIN(r.created_at) FROM reports r WHERE r.customer_id = c.customer_id), c.created_at)
+             ) AS first_seen_at
              FROM {$this->table} c
              WHERE " . implode(' AND ', $where) . "
              LIMIT 1"
@@ -73,9 +98,10 @@ class Customer extends Model
         $params['customer_id'] = $customerId;
 
         $stmt = $this->db()->prepare(
-            "SELECT w.*, u.full_name AS assigned_agent
+            "SELECT w.*, u.full_name AS assigned_agent, author.full_name AS assignment_author
              FROM work_items w
              JOIN users u ON u.id = w.assigned_user_id
+             JOIN users author ON author.id = w.imported_by
              WHERE " . implode(' AND ', $where) . "
              ORDER BY w.updated_at DESC, w.id DESC"
         );
@@ -112,7 +138,7 @@ class Customer extends Model
         $parameters = ['customer_id' => $customerId];
         if ($user['role'] === 'agent') {
             $scope = " AND ((h.report_id IS NOT NULL AND r.agent_user_id = :report_agent)
-                         OR (h.report_id IS NULL AND h.source = 'work_item_import'
+                         OR (h.report_id IS NULL AND h.source IN ('work_item_import','assignment','reassignment')
                              AND w.assigned_user_id = :work_agent
                              AND JSON_VALID(h.payload_json)
                              AND JSON_UNQUOTE(JSON_EXTRACT(h.payload_json, '$.assigned_user_id')) = :snapshot_agent))";
@@ -133,14 +159,26 @@ class Customer extends Model
              ORDER BY h.created_at, h.id"
         );
         $stmt->execute($parameters);
-
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+        if ($user['role'] === 'agent') {
+            foreach ($rows as &$row) {
+                if ($row['source'] !== 'work_item_import') {
+                    continue;
+                }
+                $data = json_decode((string) $row['payload_json'], true);
+                if (is_array($data) && isset($data['changes'])) {
+                    unset($data['changes']);
+                    $row['payload_json'] = json_encode($data, JSON_THROW_ON_ERROR);
+                }
+            }
+        }
+        return $rows;
     }
 
     public function syncFromWorkItem(array $data, ?int $workItemId, int $createdBy, string $source = 'work_item_import', bool $writeHistory = true): void
     {
         $customerId = trim((string) ($data['customer_id'] ?? ''));
-        if ($customerId === '' || !$this->tableExists($this->table)) {
+        if ($customerId === '') {
             return;
         }
 
@@ -156,7 +194,7 @@ class Customer extends Model
             'contact_number' => trim((string) ($data['contact_number'] ?? '')),
             'customer_address' => trim((string) ($data['customer_address'] ?? '')),
             'last_top_up_expiry' => $data['last_top_up_expiry'] ?? null,
-            'days_since_last_top_up' => (int) ($data['days_since_last_top_up'] ?? 0),
+            'days_since_last_top_up' => ($data['days_since_last_top_up'] ?? '') === '' ? null : (int) $data['days_since_last_top_up'],
             'customer_status' => trim((string) ($data['customer_status'] ?? '')),
             'campaign' => trim((string) ($data['campaign'] ?? '')),
             'latest_work_item_id' => $workItemId,
@@ -164,28 +202,23 @@ class Customer extends Model
             'last_loaded_at' => date('Y-m-d H:i:s'),
         ];
 
-        $reportSync = $source !== 'work_item_import';
-        $updateFields = $source === 'report_import' ? 'customer_id = customer_id' : ($reportSync
-            ? "customer_name = COALESCE(NULLIF(VALUES(customer_name), ''), customer_name),
-               gpon_plan = COALESCE(NULLIF(VALUES(gpon_plan), ''), gpon_plan),
-               contact_number = COALESCE(NULLIF(VALUES(contact_number), ''), contact_number),
-               start_date = COALESCE(start_date, VALUES(start_date))"
-            : "customer_key = VALUES(customer_key),
-               customer_name = VALUES(customer_name),
-               service_id = VALUES(service_id),
-               gpon_plan = VALUES(gpon_plan),
-               ont_serial_number = VALUES(ont_serial_number),
-               start_date = COALESCE(VALUES(start_date), start_date),
-               email_address = VALUES(email_address),
-               contact_number = VALUES(contact_number),
-               customer_address = VALUES(customer_address),
-               last_top_up_expiry = VALUES(last_top_up_expiry),
-               days_since_last_top_up = VALUES(days_since_last_top_up),
-               customer_status = VALUES(customer_status),
-               campaign = VALUES(campaign),
-               latest_work_item_id = VALUES(latest_work_item_id),
-               source_file = VALUES(source_file),
-               last_loaded_at = VALUES(last_loaded_at)");
+        $fields = array_diff(self::PROFILE_FIELDS, ['manual_start_date', 'days_since_last_top_up']);
+        $updates = array_map(static fn (string $field): string =>
+            "{$field} = COALESCE(NULLIF(VALUES({$field}), ''), {$field})", $fields);
+        foreach (['start_date', 'last_top_up_expiry'] as $field) {
+            $index = array_search($field, $fields, true);
+            $updates[$index] = "{$field} = COALESCE(VALUES({$field}), {$field})";
+        }
+        $updates[] = 'days_since_last_top_up = IF(:has_days, VALUES(days_since_last_top_up), days_since_last_top_up)';
+        $updates[] = 'campaign = VALUES(campaign)';
+        $updates[] = 'latest_work_item_id = VALUES(latest_work_item_id)';
+        $updates[] = 'source_file = VALUES(source_file)';
+        $updates[] = 'last_loaded_at = VALUES(last_loaded_at)';
+        $updateFields = $source === 'work_item_import' ? implode(', ', $updates) : 'customer_id = customer_id';
+        if ($source === 'work_item_import') {
+            $payload['has_days'] = (int) ($payload['days_since_last_top_up'] !== null);
+        }
+        $payload['days_since_last_top_up'] ??= 0;
 
         $stmt = $this->db()->prepare(
             "INSERT INTO {$this->table}
@@ -212,7 +245,7 @@ class Customer extends Model
     public function syncFromReport(array $report, string $source, int $reportId, int $createdBy, ?array $workItem = null): void
     {
         $customerId = trim((string) ($report['customer_id'] ?? ''));
-        if ($customerId === '' || !$this->tableExists($this->table)) {
+        if ($customerId === '') {
             return;
         }
 
@@ -236,9 +269,12 @@ class Customer extends Model
             'last_loaded_at' => date('Y-m-d H:i:s'),
         ];
 
-        $this->syncFromWorkItem($payload, $payload['latest_work_item_id'], $createdBy, $source, false);
-        if (!empty($workItem['customer_status'])) {
+        if (!$workItem || empty($workItem['central_customer_id'])) {
+            $this->syncFromWorkItem($payload, $payload['latest_work_item_id'], $createdBy, $source, false);
+        }
+        if ($source === 'report_store' && $workItem) {
             $report['customer_status'] = $workItem['customer_status'];
+            $report['customer_snapshot'] = array_intersect_key($workItem, array_flip(self::PROFILE_FIELDS));
         }
         $this->addHistory($customerId, $source, $payload['latest_work_item_id'], $reportId, $createdBy, $report);
     }
@@ -267,12 +303,8 @@ class Customer extends Model
         }
     }
 
-    private function addHistory(string $customerId, string $source, ?int $workItemId, ?int $reportId, int $createdBy, array $payload): void
+    public function addHistory(string $customerId, string $source, ?int $workItemId, ?int $reportId, int $createdBy, array $payload): void
     {
-        if (!$this->tableExists('customer_history')) {
-            return;
-        }
-
         $json = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $last = $this->db()->prepare(
             'SELECT source, payload_json, created_by FROM customer_history
@@ -281,7 +313,7 @@ class Customer extends Model
         );
         $last->execute(['customer' => $customerId, 'work_item' => $workItemId, 'report' => $reportId]);
         $previous = $last->fetch();
-        if ($previous && $previous['source'] === $source && $previous['payload_json'] === $json
+        if ($source !== 'work_item_import' && $previous && $previous['source'] === $source && $previous['payload_json'] === $json
             && (int) $previous['created_by'] === $createdBy) {
             return;
         }
@@ -310,7 +342,7 @@ class Customer extends Model
         if ($user['role'] === 'agent') {
             $where[] = "(EXISTS (
                 SELECT 1 FROM work_items w
-                WHERE w.customer_id = {$prefix}customer_id AND w.assigned_user_id = :customer_agent_id
+                WHERE w.customer_id = {$prefix}customer_id AND w.assigned_user_id = :customer_agent_id AND w.progress_status IN ('pending','completed')
             ) OR EXISTS (
                 SELECT 1 FROM reports r
                 WHERE r.customer_id = {$prefix}customer_id AND r.agent_user_id = :customer_report_agent_id

@@ -22,6 +22,22 @@ class Lookup extends Model
         return $stmt->fetchAll();
     }
 
+    public function reportingCampaigns(array $user): array
+    {
+        $union = "SELECT campaign AS value FROM work_items WHERE campaign <> ''
+            UNION SELECT extra_column_2 FROM reports WHERE extra_column_2 <> ''
+            UNION SELECT value FROM lookups WHERE type = 'campaign'";
+        $params = [];
+        if ($user['role'] === 'agent') {
+            $union = "SELECT campaign AS value FROM work_items WHERE campaign <> '' AND assigned_user_id = :work_agent
+                UNION SELECT extra_column_2 FROM reports WHERE extra_column_2 <> '' AND agent_user_id = :report_agent";
+            $params = ['work_agent' => $user['id'], 'report_agent' => $user['id']];
+        }
+        $stmt = $this->db()->prepare("SELECT value, value AS label FROM ({$union}) campaigns ORDER BY value");
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
     public function findByTypeValue(string $type, string $value): ?array
     {
         $stmt = $this->db()->prepare(

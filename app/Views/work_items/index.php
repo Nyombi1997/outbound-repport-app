@@ -24,16 +24,7 @@ $formatDrcPhone = static function (?string $phone): string {
         </div>
         <?php if (in_array(auth()['role'], ['admin', 'super_user'], true)): ?>
             <div class="actions">
-                <?php if (can('import_reports')): ?><a class="btn" href="<?= url('/work-items/import') ?>">Importer base</a><?php endif; ?>
-                <form method="POST" action="<?= url('/work-items/delete-filtered') ?>" onsubmit="return confirm('Supprimer toutes les entrées filtrées et leurs rapports liés ?')">
-                    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-                    <input type="hidden" name="agent_user_id" value="<?= e($filters['agent_user_id']) ?>">
-                    <input type="hidden" name="campaign" value="<?= e($filters['campaign']) ?>">
-                    <input type="hidden" name="progress_status" value="<?= e($filters['progress_status']) ?>">
-                    <input type="hidden" name="created_from" value="<?= e($filters['created_from']) ?>">
-                    <input type="hidden" name="created_to" value="<?= e($filters['created_to']) ?>">
-                    <button type="submit" class="btn-danger">Supprimer la selection</button>
-                </form>
+                <?php if (can('import_reports')): ?><a class="btn" href="<?= url('/work-items/import') ?>">Importer une base Excel</a><?php endif; ?>
             </div>
         <?php endif; ?>
     </div>
@@ -64,39 +55,92 @@ $formatDrcPhone = static function (?string $phone): string {
                 <?php endforeach; ?>
             </select>
         </div>
+        <?php if ($staff): ?>
         <div>
             <label>Progression</label>
             <select name="progress_status">
-                <option value="">Toutes</option>
+                <option value="all" <?= $filters['progress_status'] === 'all' ? 'selected' : '' ?>>Tous les statuts</option>
                 <option value="pending" <?= $filters['progress_status'] === 'pending' ? 'selected' : '' ?>>En attente</option>
-                <option value="completed" <?= $filters['progress_status'] === 'completed' ? 'selected' : '' ?>>Termine</option>
+                <option value="completed" <?= $filters['progress_status'] === 'completed' ? 'selected' : '' ?>>Terminé</option>
+                <option value="reassigned" <?= $filters['progress_status'] === 'reassigned' ? 'selected' : '' ?>>Réaffecté</option>
+                <option value="cancelled" <?= $filters['progress_status'] === 'cancelled' ? 'selected' : '' ?>>Archivé</option>
             </select>
         </div>
+        <?php endif; ?>
         <div>
-            <label>Date debut</label>
+            <label>Affecté à partir du</label>
             <input type="date" name="created_from" value="<?= e($filters['created_from']) ?>">
         </div>
         <div>
-            <label>Date fin</label>
+            <label>Affecté jusqu’au</label>
             <input type="date" name="created_to" value="<?= e($filters['created_to']) ?>">
         </div>
+        <?php foreach (['customer_id' => 'Identifiant client', 'customer_name' => 'Nom du client',
+            'service_id' => 'Identifiant du service', 'gpon_plan' => 'Package'] as $field => $label): ?>
+            <div><label><?= e($label) ?><input name="<?= $field ?>" value="<?= e($filters[$field]) ?>"></label></div>
+        <?php endforeach; ?>
         <div style="align-self:end"><button type="submit">Filtrer</button><a class="btn btn-light" href="<?= url('/work-items') ?>">Réinitialiser</a>
         </div>
     </form>
 </div>
+
+<div class="stats">
+    <div class="stat"><strong>Affectations</strong><div><?= (int) $metrics['total'] ?></div></div>
+    <div class="stat"><strong>Tâches restantes</strong><div><?= (int) $metrics['pending'] ?></div></div>
+    <div class="stat"><strong>Rapports effectués</strong><div><?= $reportCount ?></div></div>
+    <div class="stat"><strong>Progression</strong><div><?= $metrics['percent'] ?> %</div></div>
+</div>
+<?php if ($staff && $overview): ?>
+    <div class="card table-wrap">
+        <h2>Bases de travail par agent</h2>
+        <table>
+            <thead><tr><th>Agent</th><th>Clients uniques</th><th>Affectations</th><th>En attente</th><th>Rapports</th>
+                <th>Progression</th><th>Campagnes</th><th>Dernière affectation</th><th>Dernier rapport</th></tr></thead>
+            <tbody>
+                <?php foreach ($overview as $row): $report = $reportStats[$row['agent_id']] ?? []; ?>
+                    <tr>
+                        <td><a href="<?= e(url('/work-items?' . http_build_query(['agent_user_id' => $row['agent_id']] + $filters))) ?>"><?= e($row['label']) ?></a></td>
+                        <?php foreach (['customers', 'total', 'pending'] as $field): ?><td><?= (int) $row[$field] ?></td><?php endforeach; ?>
+                        <td><?= (int) ($report['total'] ?? 0) ?></td>
+                        <td><?= $row['percent'] ?> %</td><td><?= e($row['campaigns'] ?? '') ?></td>
+                        <td><?= e($row['last_assignment'] ?? '') ?></td><td><?= e($report['last_report'] ?? '') ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php elseif (!$staff): ?>
+    <div class="card">
+        <p>Campagnes <?= e($metrics['campaigns'] ?? '') ?></p>
+        <?php if (can('view_reports')): ?><a href="<?= url('/reports') ?>">Consulter mes rapports</a><?php endif; ?>
+    </div>
+<?php endif; ?>
+
+<?php if ($staff): ?>
+    <form id="work-transfer" class="card actions" method="post" data-assignment-form
+          action="<?= e(url('/work-items/transfer?' . http_build_query($filters + ['page' => $page]))) ?>">
+        <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+        <?php $agents = $users; require dirname(__DIR__) . '/partials/assignment_fields.php'; ?>
+        <output data-selected-count aria-live="polite">0 sélectionné</output>
+        <button type="submit">Réaffecter les tâches sélectionnées</button>
+    </form>
+<?php endif; ?>
 
 <div class="card table-wrap">
     <table>
         <thead>
             <tr>
                 <th>Action</th>
+                <?php if ($staff): ?><th>Agent</th><?php endif; ?>
                 <th>Campagne</th>
                 <th>Identifiant client</th>
                 <th>Client</th>
+                <th>Identifiant du service</th>
+                <th>Package</th>
                 <th>Contact</th>
                 <th>Adresse</th>
                 <th>Statut</th>
-                <th>Date importation</th>
+                <th>Date d’affectation</th>
                 <th>Progression</th>
             </tr>
         </thead>
@@ -105,21 +149,15 @@ $formatDrcPhone = static function (?string $phone): string {
                 <tr class="<?= $item['progress_status'] === 'completed' ? 'row-done' : '' ?>">
                     <td>
                         <div class="actions">
-                            <?php if (auth()['role'] === 'agent' && $item['progress_status'] !== 'completed'): ?>
-                                <a class="btn btn-light" href="<?= url('/reports/create?work_item_id=' . $item['id']) ?>">Soumettre Rapport</a>
-                            <?php endif; ?>
-                            <?php if (in_array(auth()['role'], ['admin', 'super_user'], true)): ?>
-                                <form method="POST" action="<?= url('/work-items/delete') ?>" onsubmit="return confirm('Supprimer cette entrée et son rapport lié ?')">
-                                    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-                                    <input type="hidden" name="id" value="<?= e((string) $item['id']) ?>">
-                                    <button type="submit" class="btn-danger">Supprimer</button>
-                                </form>
-                            <?php endif; ?>
-                            <?php if ((auth()['role'] !== 'agent' || $item['progress_status'] === 'completed') && !in_array(auth()['role'], ['admin', 'super_user'], true)): ?>
-                                -
+                            <?php if (!$staff && can('create_reports')): ?>
+                                <a class="btn btn-light" href="<?= url('/reports/create?work_item_id=' . $item['id']) ?>">Saisir le rapport</a>
+                            <?php elseif ($staff && $item['progress_status'] === 'pending' && $item['central_customer_id']): ?>
+                                <input type="checkbox" form="work-transfer" name="item_ids[]" data-assignment-item
+                                       value="<?= (int) $item['id'] ?>" aria-label="Réaffecter <?= e($item['customer_id']) ?>">
                             <?php endif; ?>
                         </div>
                     </td>
+                    <?php if ($staff): ?><td><?= e($item['assigned_agent']) ?></td><?php endif; ?>
                     <td><?= e($item['campaign']) ?></td>
                     <td>
                         <?php if (!empty($item['customer_id'])): ?>
@@ -129,11 +167,13 @@ $formatDrcPhone = static function (?string $phone): string {
                         <?php endif; ?>
                     </td>
                     <td><?= e($item['customer_name']) ?></td>
+                    <td><?= e($item['service_id']) ?></td>
+                    <td><?= e($item['gpon_plan']) ?></td>
                     <td><?= e($formatDrcPhone($item['contact_number'])) ?></td>
                     <td><?= e($item['customer_address']) ?></td>
                     <td><?= e($item['customer_status']) ?></td>
-                    <td><?= e($item['imported_at'] ?? $item['created_at'] ?? '') ?></td>
-                    <td><span class="badge <?= $item['progress_status'] === 'completed' ? 'badge-ok' : 'badge-wait' ?>"><?= $item['progress_status'] === 'completed' ? 'Rapport fait' : 'En attente' ?></span></td>
+                    <td><?= e($item['created_at']) ?></td>
+                    <td><span class="badge <?= $item['progress_status'] === 'completed' ? 'badge-ok' : 'badge-wait' ?>"><?= ['completed' => 'Terminé', 'pending' => 'En attente', 'reassigned' => 'Réaffecté', 'cancelled' => 'Archivé'][$item['progress_status']] ?></span></td>
                 </tr>
             <?php endforeach; ?>
         </tbody>

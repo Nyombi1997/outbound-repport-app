@@ -14,10 +14,11 @@ Déclarez les variables de [.env.example](.env.example) dans l’environnement d
 | `APP_URL`, `APP_BASE_PATH` | Origine publique du site pour les liens des e-mails, et préfixe URL facultatif pour les installations en sous-dossier. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME` | Envoi SMTP avec STARTTLS. Le port vaut 587 par défaut. Sans configuration SMTP complète et URL publique valide, les envois échouent comme les autres erreurs de livraison. |
 
-Pour une **nouvelle base locale**, appliquez [le schéma vide](database/schema.sql), puis les migrations dans l’ordre ci-dessous. Provisionnez ensuite le compte initial dans la base locale avec un mot de passe choisi pour cet environnement et haché par `password_hash()`. Pour une base existante, appliquez uniquement les migrations.
+Pour une **nouvelle base locale**, appliquez [le schéma complet](database/schema.sql), puis provisionnez le compte initial avec un mot de passe haché par `password_hash()`. Pour une **base existante**, appliquez les migrations manquantes ci-dessous dans l’ordre indiqué.
 
 1. [Importation et paramétrage](sql_changements_import_parametrage.sql) ajoute `work_items.imported_at`, le renseigne à partir de `created_at` si nécessaire et ajoute les valeurs de disponibilité manquantes.
 2. [Customer Lifetime](database/migrations/20261207_customer_lifetime.sql) ajoute l’historique client si nécessaire, la date manuelle, l’appréciation et les index. Il complète les fiches absentes à partir des données existantes.
+3. [Affectations centralisées](database/migrations/20261207_work_assignments.sql) normalise les e-mails, relie les tâches aux fiches clients et impose une seule tâche active par client et campagne. Effectuez le contrôle des doublons décrit dans la section de déploiement.
 
 ## Roles
 
@@ -53,7 +54,7 @@ Les campagnes sont stockees dans la table existante `lookups` avec le type `camp
 Je n'ai pas ajoute de nouvelle table SQL.
 
 Pour creer, modifier ou supprimer une campagne, connecte-toi avec un compte `admin` ou `super_user`, puis ouvre `Campagnes`.
-La suppression d'une campagne supprime aussi tous les rapports lies a cette campagne.
+Le retrait d’une campagne du paramétrage conserve les affectations, les rapports et la possibilité de filtrer les données historiques.
 Exemples de noms possibles:
 
 - `Welcome client`
@@ -73,15 +74,15 @@ Le systeme utilise ensuite les tables et colonnes deja presentes dans ta structu
 - `lookups.value` et `lookups.label` pour le nom de la campagne.
 - `reports.extra_column_2` pour enregistrer la campagne choisie dans chaque rapport.
 - `users.deleted_at` pour masquer un utilisateur supprime sans supprimer ses rapports.
-- `work_items` pour stocker les lignes de la base de travail importee depuis Excel.
-- `work_items.campaign` pour lier chaque ligne importee a la campagne du rapport a faire.
+- `work_items` contient les affectations manuelles et Excel, avec le statut de traitement et les anciennes données conservées.
+- `work_items.campaign` conserve la campagne de chaque tâche.
 - `reports.work_item_id` pour lier un rapport d'appel a une ligne assignee.
 - `lookups.type = 'channel'` pour les valeurs du select Channel.
 - `lookups.type = 'package'` pour les valeurs du select Package.
 - `lookups.type = 'area'` pour les valeurs du select Area.
 - `lookups.type = 'customer_gender'` pour les valeurs du select Customer gender.
 
-La colonne Excel `Customer Key` est volontairement ignoree; `Days Since Last Top Up` reste obligatoire et sert a remplir `Category` avec le suffixe `Days`.
+La colonne Excel `Customer Key` est ignorée. L’en-tête `Days Since Last Top Up` reste obligatoire. Une valeur présente renseigne l’ancienneté depuis la recharge et alimente la catégorie du rapport.
 
 Il n'y a pas de nouvelle table obligatoire pour ces listes: ajoute les valeurs depuis `Parametrage` avec un compte admin/super utilisateur, ou en SQL dans `lookups`, par exemple:
 
@@ -103,7 +104,9 @@ Le fichier client Excel attendu peut contenir ces entetes:
 Customer ID | Customer Name | Service ID | GPONPlan | ONTSerial Number | Start Date | Email Address | contactnumber | Address | Last Top Up Expiry | Days Since Last Top Up | Status
 ```
 
-L'import de la base de travail utilise la table existante `work_items`, conforme au SQL fourni. Les colonnes inconnues du fichier Excel sont ignorees. Une ligne est ignoree si elle ne contient ni `Customer ID`, ni `Service ID`. Si une ligne existe deja avec le meme `Customer ID` ou le meme `Service ID`, elle est mise a jour au lieu de creer un doublon.
+L’importation exige un agent actif, une campagne configurée et un `Customer ID` par ligne. Elle crée ou actualise la fiche centrale, ignore les cellules vides et réutilise une tâche déjà ouverte pour cet agent et cette campagne. Le `Service ID` reste un champ de recherche. La date de début manuelle prévaut sur la date importée.
+
+Chaque ligne est validée dans sa propre transaction. En cas de conflit avec un autre agent, l’importateur indique le client et l’agent concernés. Pour l’autoriser, cochez l’option de réaffectation avant de valider le fichier. Les lignes valides sont conservées après un import partiel. Une réimportation volontaire d’un client déjà traité ouvre une nouvelle tâche de suivi et conserve ses rapports. Les clients absents du fichier gardent leurs tâches.
 
 La migration Customer Lifetime ajoute les index utilisés pour rechercher les lignes par identifiant client ou identifiant de service.
 
@@ -115,6 +118,9 @@ Routes ajoutees:
 
 - `/customers`
 - `/customers/show?customer_id=...`
+- `POST /customers/assign` affecte une sélection ou tous les résultats filtrés.
+- `GET /work-items` ouvre la base personnelle d’un agent ou la vue par agent pour l’administration.
+- `POST /work-items/transfer` réaffecte les tâches sélectionnées. Les deux actions POST vérifient le rôle et le jeton CSRF.
 
 Les tables `customers` et `customer_history` sont créées au besoin par la [migration Customer Lifetime](database/migrations/20261207_customer_lifetime.sql).
 
@@ -155,22 +161,57 @@ La fiche client rassemble les rapports, les importations et les changements atte
 - Une échéance connue est affichée dans la fiche. Les variations entre échéances enregistrées apparaissent dans la chronologie. Les dossiers et réclamations reprennent les références ou motifs structurés disponibles.
 - Les formulaires GET transmettent `route` lorsque l’application utilise `index.php?route=…`. La pagination des rapports, des clients et de la base de travail conserve les critères. L’export des rapports applique les mêmes critères et le même périmètre agent à l’ensemble des résultats.
 
+### Affectations, rapports et intégrité
+
+Les nouvelles tâches utilisent `work_items.customer_id` comme clé étrangère vers `customers.customer_id`. La base de travail lit la fiche courante. Les instantanés d’affectation et les changements d’importation sont conservés dans `customer_history`. Les rapports conservent les données observées à la date de saisie.
+
+La sauvegarde d’un rapport, son événement d’historique et la clôture de la tâche forment une transaction. La tâche sort alors de la base personnelle. Une réaffectation clôt l’ancienne tâche au statut `reassigned` et crée une nouvelle tâche en attente, avec l’ancien et le nouveau destinataire dans l’historique. Les anciens écrans de suppression des tâches et de leurs rapports sont remplacés par la réaffectation.
+
+Le tableau de bord calcule le taux de traitement en divisant les tâches terminées par toutes les affectations du périmètre, y compris les lignes réaffectées et archivées. Les compteurs de clients uniques, d’affectations et de rapports sont indépendants. Les moyennes de satisfaction mensuelles utilisent les rapports qui ont une appréciation.
+
+La migration conserve les tâches héritées sans `Customer ID` et les données historiques associées. Parmi les anciennes tâches ouvertes pour le même client et la même campagne, elle archive les doublons et garde la ligne la plus récente. Toute tâche déjà liée à un rapport passe au statut terminé si elle était encore en attente. Les changements d’état de migration n’ajoutent pas d’événement daté à l’historique.
+
+Les adresses des utilisateurs sont normalisées lors de la connexion, de la création et de la modification. L’index unique sur `users.normalized_email` s’applique aussi aux comptes désactivés ou supprimés logiquement. L’application utilise le fuseau horaire `Africa/Kinshasa`.
+
+### Tests locaux
+
+Sur une base de test neuve chargée avec `database/schema.sql`, exportez les variables de connexion de cette base. Exécutez les commandes suivantes depuis la racine du dépôt. Le serveur HTTP reste sur la boucle locale.
+
+```bash
+mkdir -p /tmp/outbound-fixtures
+php tests/assignment_fixtures.php /tmp/outbound-fixtures
+php -S 127.0.0.1:8108 -t public
+# Dans un autre terminal
+python3 -B tests/assignments_http.py http://127.0.0.1:8108 /tmp/outbound-fixtures
+```
+
 ### Mise à jour sur la VM Ubuntu
 
 1. Après validation locale, publiez le commit relu sur GitHub. Excluez les exports clients, les dumps et les configurations réelles du commit. Les anciens fichiers sensibles conservés localement sont sous `.local-data/`, qui est ignoré. Si une ancienne révision contenant un secret a été partagée, révoquez ce secret et traitez l’historique Git séparément.
 2. Sur la VM, connectez-vous en SSH et ouvrez le répertoire du projet Compose existant. Relevez le commit actuellement déployé et les noms de service avec `git rev-parse HEAD` et `docker compose config --services`. Sauvegardez la base avant de déployer. Stockez le dump hors du dépôt, avec des droits d’accès restreints.
 3. Placez-vous sur le commit validé en utilisant le flux Git habituel, par exemple `git fetch origin` suivi de `git merge --ff-only origin/<branche-validée>` si la branche distante pointe sur ce commit. Si les sources sont montées directement dans le conteneur, préparez la révision dans un répertoire séparé ou suspendez le trafic PHP pendant la migration.
-4. Vérifiez que le service PHP reçoit les variables ci-dessus avec les valeurs de l’environnement existant. Configurez le site à la racine de son domaine avec `public/` comme répertoire servi. Appliquez les deux migrations à la base existante.
+4. Vérifiez que le service PHP reçoit les variables ci-dessus avec les valeurs de l’environnement existant. Configurez le site à la racine de son domaine avec `public/` comme répertoire servi. Lancez la vérification des e-mails, puis appliquez uniquement les migrations manquantes à la base existante.
 5. Remettez le service PHP/Apache en ligne. Pour un service construit localement, utilisez `docker compose up -d --no-deps --build <service-php-apache>`. Pour un montage de sources, publiez le commit dans le montage existant et recréez le service PHP si son environnement a changé avec `docker compose up -d --no-deps <service-php-apache>`.
 6. Sur la VM, vérifiez les versions effectives, l’accès à la racine du domaine, les assets, la connexion, le tableau de bord filtré et une fiche client avec historique. Les tests locaux couvrent le code et les migrations. Cette vérification sur la VM valide le déploiement.
+
+Avant d’appliquer la migration, exécutez cette requête dans la base existante. Elle donne uniquement les identifiants des comptes en conflit. Si elle renvoie une ligne, faites résoudre le conflit par l’administrateur avant de poursuivre. La migration possède le même contrôle et ne supprime ni ne fusionne les comptes.
+
+```sql
+SELECT GROUP_CONCAT(id ORDER BY id) AS comptes, COUNT(*) AS total
+FROM users
+GROUP BY LOWER(REGEXP_REPLACE(email, '^[[:space:]]+|[[:space:]]+$', '')) COLLATE utf8mb4_unicode_ci
+HAVING COUNT(*) > 1;
+```
 
 Commandes MariaDB à adapter aux noms de service, de base et aux chemins existants. Le fichier client MariaDB est un fichier protégé déjà accessible dans le conteneur. `--defaults-extra-file` doit être la première option de chaque commande MariaDB.
 
 ```bash
 umask 077
+docker compose stop <service-php-apache>
 docker compose exec -T <service-mariadb> mariadb-dump --defaults-extra-file=<fichier-client-existant> --single-transaction <base> > <chemin-hors-du-depot>/outbound-avant-migration.sql
 docker compose exec -T <service-mariadb> mariadb --defaults-extra-file=<fichier-client-existant> <base> < sql_changements_import_parametrage.sql
 docker compose exec -T <service-mariadb> mariadb --defaults-extra-file=<fichier-client-existant> <base> < database/migrations/20261207_customer_lifetime.sql
+docker compose exec -T <service-mariadb> mariadb --defaults-extra-file=<fichier-client-existant> <base> < database/migrations/20261207_work_assignments.sql
 ```
 
-Les migrations peuvent aussi être appliquées dans phpMyAdmin, dans le même ordre. Les volumes, les réseaux et les ports existants sont conservés.
+Les migrations peuvent aussi être importées comme fichiers SQL dans phpMyAdmin, dans le même ordre. Les volumes, les réseaux et les ports existants sont conservés.

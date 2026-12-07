@@ -31,22 +31,18 @@ class Report extends Model
         $stmt->execute($data);
     }
 
-    public function deleteByCampaign(string $campaign): void
+    public function find(int $id, array $user): ?array
     {
-        $stmt = $this->db()->prepare("DELETE FROM {$this->table} WHERE extra_column_2 = :campaign");
-        $stmt->execute(['campaign' => $campaign]);
-    }
-
-    public function find(int $id): ?array
-    {
+        [$where, $params] = $this->buildWhere([], $user, 'r.');
+        $where[] = 'r.id = :id';
         $stmt = $this->db()->prepare(
             "SELECT r.*, u.full_name AS agent_name_label, w.customer_address AS work_item_customer_address
              FROM {$this->table} r
              JOIN users u ON u.id = r.agent_user_id
              LEFT JOIN work_items w ON w.id = r.work_item_id
-             WHERE r.id = :id LIMIT 1"
+             WHERE " . implode(' AND ', $where) . " LIMIT 1"
         );
-        $stmt->execute(['id' => $id]);
+        $stmt->execute($params + ['id' => $id]);
         return $stmt->fetch() ?: null;
     }
 
@@ -70,6 +66,30 @@ class Report extends Model
         $stmt = $this->db()->prepare('SELECT COUNT(*) FROM reports WHERE ' . implode(' AND ', $where));
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
+    }
+
+    public function agentMetrics(array $filters, array $user): array
+    {
+        [$where, $params] = $this->buildWhere($filters, $user);
+        $stmt = $this->db()->prepare(
+            'SELECT agent_user_id, COUNT(*) AS total, MAX(created_at) AS last_report FROM reports WHERE ' .
+            implode(' AND ', $where) . ' GROUP BY agent_user_id'
+        );
+        $stmt->execute($params);
+        return array_column($stmt->fetchAll(), null, 'agent_user_id');
+    }
+
+    public function satisfactionTrend(array $filters, array $user): array
+    {
+        [$where, $params] = $this->buildWhere($filters, $user);
+        $stmt = $this->db()->prepare(
+            "SELECT DATE_FORMAT(call_date, '%Y-%m') AS label, COUNT(*) AS total,
+                    ROUND(AVG(satisfaction_level), 2) AS average
+             FROM reports WHERE satisfaction_level IS NOT NULL AND " . implode(' AND ', $where) .
+            " GROUP BY label ORDER BY label"
+        );
+        $stmt->execute($params);
+        return $stmt->fetchAll();
     }
 
     public function summaryByReasonCategory(array $filters, array $user): array

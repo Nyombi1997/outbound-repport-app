@@ -32,10 +32,42 @@
     </form>
 </div>
 
+<?php if ($manage): ?>
+    <form id="customer-assignment" class="card grid grid-3" method="post"
+          action="<?= e(url('/customers/assign?' . http_build_query($filters + ['page' => $page]))) ?>"
+          data-assignment-form data-result-count="<?= $resultCount ?>">
+        <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+        <input type="hidden" name="all_results" value="0">
+        <input type="hidden" name="result_count" value="<?= $resultCount ?>">
+        <?php require dirname(__DIR__) . '/partials/assignment_fields.php'; ?>
+        <div>
+            <label>Campagne d’affectation
+                <select name="target_campaign" required>
+                    <option value="">Choisir une campagne</option>
+                    <?php foreach ($assignmentCampaigns as $campaign): ?>
+                        <option value="<?= e($campaign['value']) ?>"><?= e($campaign['label']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+        </div>
+        <div>
+            <label class="checkbox-line"><input type="checkbox" name="transfer" value="1"> Réaffecter les tâches déjà confiées à un autre agent</label>
+            <div class="actions">
+                <output data-selected-count aria-live="polite">0 sélectionné</output>
+                <button type="button" class="btn-light" data-select-results>Sélectionner les <?= $resultCount ?> résultats filtrés</button>
+                <button type="submit">Affecter à un agent</button>
+            </div>
+        </div>
+    </form>
+<?php endif; ?>
+
 <div class="card table-wrap">
     <table>
         <thead>
             <tr>
+                <?php if ($manage): ?>
+                    <th><input type="checkbox" form="customer-assignment" data-select-page aria-label="Sélectionner la page"></th>
+                <?php endif; ?>
                 <th>Identifiant client</th>
                 <th>Client</th>
                 <th>Identifiant du service</th>
@@ -50,6 +82,10 @@
         <tbody>
             <?php foreach (array_slice($customers, 0, 50) as $customer): ?>
                 <tr>
+                    <?php if ($manage): ?>
+                        <td><input type="checkbox" form="customer-assignment" name="customer_ids[]" data-assignment-item
+                                   value="<?= e($customer['customer_id']) ?>" aria-label="Sélectionner <?= e($customer['customer_id']) ?>"></td>
+                    <?php endif; ?>
                     <td><?= e($customer['customer_id']) ?></td>
                     <td><?= e($customer['customer_name']) ?></td>
                     <td><?= e($customer['service_id']) ?></td>

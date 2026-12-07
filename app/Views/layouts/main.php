@@ -37,9 +37,7 @@ $assetBase = str_ends_with($scriptFile, '/public/index.php') ? $scriptDir : rtri
                 <?php if (can('view_dashboard')): ?><a class="<?= $navClass('/dashboard') ?>" href="<?= url('/dashboard') ?>"><i class="fa fa-chart-line" aria-hidden="true"></i> Tableau de bord</a><?php endif; ?>
                 <?php if (can('view_reports')): ?><a class="<?= $navClass('/reports') ?>" href="<?= url('/reports') ?>"><i class="fa fa-file-lines" aria-hidden="true"></i> Rapports</a><?php endif; ?>
                 <?php if (can('view_reports')): ?><a class="<?= $navClass('/customers') ?>" href="<?= url('/customers') ?>"><i class="fa fa-address-card" aria-hidden="true"></i> Clients</a><?php endif; ?>
-                <?php if ($currentUser['role'] !== 'super_user'): ?>
-                    <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>"><i class="fa fa-list-check" aria-hidden="true"></i> Base de travail</a>
-                <?php endif; ?>
+                <a class="<?= $navClass('/work-items') ?>" href="<?= url('/work-items') ?>"><i class="fa fa-list-check" aria-hidden="true"></i> Base de travail</a>
             <?php endif; ?>
             <?php if (in_array($currentUser['role'], ['admin', 'super_user'], true) && can('import_reports')): ?>
                 <a class="<?= $navClass('/work-items/import') ?>" href="<?= url('/work-items/import') ?>"><i class="fa fa-file-import" aria-hidden="true"></i> Importer base</a>

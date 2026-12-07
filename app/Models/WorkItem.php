@@ -12,8 +12,6 @@ class WorkItem extends Model
 
     public function create(array $data): int
     {
-        $data = $this->onlyExistingColumns($data);
-
         $columns = implode(', ', array_keys($data));
         $placeholders = ':' . implode(', :', array_keys($data));
         $stmt = $this->db()->prepare(
@@ -25,130 +23,33 @@ class WorkItem extends Model
         return (int) $this->db()->lastInsertId();
     }
 
-    public function findImportMatch(?string $customerId, ?string $serviceId): ?array
+    private function projection(): string
     {
-        $where = [];
-        $params = [];
-
-        if ($customerId !== null && $customerId !== '') {
-            $where[] = 'customer_id = :customer_id';
-            $params['customer_id'] = $customerId;
+        $fields = [];
+        foreach (array_diff(Customer::PROFILE_FIELDS, ['manual_start_date', 'start_date']) as $field) {
+            $fields[] = "CASE WHEN c.id IS NULL THEN w.{$field} ELSE c.{$field} END AS {$field}";
         }
+        $fields[] = 'CASE WHEN c.id IS NULL THEN w.start_date ELSE COALESCE(c.manual_start_date, c.start_date) END AS start_date';
+        return 'w.*, c.id AS central_customer_id, u.full_name AS assigned_agent, ' . implode(', ', $fields);
+    }
 
-        if ($serviceId !== null && $serviceId !== '') {
-            $where[] = 'service_id = :service_id';
-            $params['service_id'] = $serviceId;
-        }
-
-        if ($where === []) {
+    public function find(int $id, array $user, bool $pending = false): ?array
+    {
+        $filters = ['id' => $id, 'progress_status' => $pending ? 'pending' : ''];
+        if ($id <= 0) {
             return null;
         }
-
-        $stmt = $this->db()->prepare(
-            "SELECT *
-             FROM {$this->table}
-             WHERE " . implode(' OR ', $where) . "
-             ORDER BY id DESC
-             LIMIT 1"
-        );
-        $stmt->execute($params);
-        return $stmt->fetch() ?: null;
-    }
-
-    public function updateImportData(int $id, array $data): void
-    {
-        unset($data['progress_status']);
-        $data = $this->onlyExistingColumns($data);
-
-        $assignments = [];
-        foreach (array_keys($data) as $column) {
-            $assignments[] = "{$column} = :{$column}";
-        }
-
-        $data['id'] = $id;
-        $stmt = $this->db()->prepare(
-            "UPDATE {$this->table}
-             SET " . implode(', ', $assignments) . ", updated_at = NOW()
-             WHERE id = :id"
-        );
-        $stmt->execute($data);
-    }
-
-    private function onlyExistingColumns(array $data): array
-    {
-        foreach (array_keys($data) as $column) {
-            if (!$this->hasColumn($column)) {
-                unset($data[$column]);
-            }
-        }
-
-        return $data;
-    }
-
-    private function hasColumn(string $column): bool
-    {
-        static $columns = [];
-
-        if (isset($columns[$column])) {
-            return $columns[$column];
-        }
-
-        $stmt = $this->db()->prepare(
-            "SELECT COUNT(*)
-             FROM INFORMATION_SCHEMA.COLUMNS
-             WHERE TABLE_SCHEMA = DATABASE()
-             AND TABLE_NAME = :table
-             AND COLUMN_NAME = :column"
-        );
-        $stmt->execute(['table' => $this->table, 'column' => $column]);
-        $columns[$column] = (int) $stmt->fetchColumn() > 0;
-
-        return $columns[$column];
-    }
-
-    public function find(int $id): ?array
-    {
-        $stmt = $this->db()->prepare(
-            "SELECT w.*, u.full_name AS assigned_agent
-             FROM {$this->table} w
-             JOIN users u ON u.id = w.assigned_user_id
-             WHERE w.id = :id LIMIT 1"
-        );
-        $stmt->execute(['id' => $id]);
-        return $stmt->fetch() ?: null;
-    }
-
-    public function deleteByCampaign(string $campaign): void
-    {
-        $stmt = $this->db()->prepare("DELETE FROM {$this->table} WHERE campaign = :campaign");
-        $stmt->execute(['campaign' => $campaign]);
-    }
-
-    public function deleteOneWithReports(int $id, array $user): int
-    {
-        if (!in_array($user['role'], ['admin', 'super_user'], true)) {
-            return 0;
-        }
-
-        return $this->deleteWithReports(['id' => $id], $user);
-    }
-
-    public function deleteFilteredWithReports(array $filters, array $user): int
-    {
-        if (!in_array($user['role'], ['admin', 'super_user'], true)) {
-            return 0;
-        }
-
-        return $this->deleteWithReports($filters, $user);
+        return $this->filter($filters, $user)[0] ?? null;
     }
 
     public function filter(array $filters, array $user, ?int $page = null): array
     {
         [$where, $params] = $this->buildWhere($filters, $user, 'w.');
         $stmt = $this->db()->prepare(
-            "SELECT w.*, u.full_name AS assigned_agent
+            "SELECT {$this->projection()}
              FROM {$this->table} w
              JOIN users u ON u.id = w.assigned_user_id
+             LEFT JOIN customers c ON c.customer_id = w.customer_id
              WHERE " . implode(' AND ', $where) . "
              ORDER BY w.id DESC" . ($page === null ? '' : ' LIMIT 51 OFFSET ' . (($page - 1) * 50))
         );
@@ -159,7 +60,7 @@ class WorkItem extends Model
     public function assignmentSummary(array $filters, array $user): array
     {
         [$where, $params] = $this->buildWhere($filters, $user, 'w.');
-        $importDateField = $this->hasColumn('imported_at') ? 'w.imported_at' : 'w.created_at';
+        $importDateField = 'COALESCE(w.imported_at, w.created_at)';
         $stmt = $this->db()->prepare(
             "SELECT COUNT(w.id) AS total,
                     MIN({$importDateField}) AS first_imported_at,
@@ -192,26 +93,37 @@ class WorkItem extends Model
         return $stmt->rowCount() === 1;
     }
 
-    public function progressByAgent(array $filters, array $user): array
+    public function metrics(array $filters, array $user, ?string $group = null): array
     {
+        unset($filters['progress_status']);
         [$where, $params] = $this->buildWhere($filters, $user, 'w.');
+        $label = match ($group) {
+            'agent' => 'u.full_name AS label, u.id AS agent_id,',
+            'campaign' => 'w.campaign AS label,',
+            default => '',
+        };
+        $groupBy = match ($group) {
+            'agent' => 'GROUP BY u.id, u.full_name ORDER BY total DESC, label',
+            'campaign' => 'GROUP BY w.campaign ORDER BY total DESC, label',
+            default => '',
+        };
         $stmt = $this->db()->prepare(
-            "SELECT u.full_name AS label,
-                    COUNT(w.id) AS total,
-                    SUM(CASE WHEN w.progress_status = 'completed' THEN 1 ELSE 0 END) AS completed
-             FROM {$this->table} w
-             JOIN users u ON u.id = w.assigned_user_id
-             WHERE " . implode(' AND ', $where) . "
-             GROUP BY u.id, u.full_name
-             ORDER BY total DESC, u.full_name"
+            "SELECT {$label} COUNT(w.id) AS total,
+                    COUNT(DISTINCT c.id) AS customers,
+                    COUNT(CASE WHEN w.progress_status = 'completed' THEN 1 END) AS completed,
+                    COUNT(CASE WHEN w.progress_status = 'pending' THEN 1 END) AS pending,
+                    GROUP_CONCAT(DISTINCT w.campaign ORDER BY w.campaign SEPARATOR ', ') AS campaigns,
+                    MAX(w.created_at) AS last_assignment
+             FROM work_items w JOIN users u ON u.id = w.assigned_user_id
+             LEFT JOIN customers c ON c.customer_id = w.customer_id
+             WHERE " . implode(' AND ', $where) . " {$groupBy}"
         );
         $stmt->execute($params);
-        return array_map(static function (array $row): array {
-            $total = (int) $row['total'];
-            $completed = (int) $row['completed'];
-            $row['percent'] = $total > 0 ? (int) round(($completed / $total) * 100) : 0;
-            return $row;
-        }, $stmt->fetchAll());
+        $rows = $stmt->fetchAll();
+        foreach ($rows as &$row) {
+            $row['percent'] = $row['total'] > 0 ? (int) round(100 * $row['completed'] / $row['total']) : 0;
+        }
+        return $group === null ? $rows[0] : $rows;
     }
 
     private function buildWhere(array $filters, array $user, string $prefix = ''): array
@@ -227,7 +139,7 @@ class WorkItem extends Model
             $params['assigned_user_id'] = $filters['agent_user_id'];
         }
 
-        if (!empty($filters['progress_status'])) {
+        if (in_array($filters['progress_status'] ?? '', ['pending', 'completed', 'reassigned', 'cancelled'], true)) {
             $where[] = "{$prefix}progress_status = :progress_status";
             $params['progress_status'] = $filters['progress_status'];
         }
@@ -265,40 +177,14 @@ class WorkItem extends Model
             $params['id'] = $filters['id'];
         }
 
+        foreach (['customer_id', 'customer_name', 'service_id', 'gpon_plan'] as $field) {
+            if (($filters[$field] ?? '') !== '') {
+                $where[] = "CASE WHEN c.id IS NULL THEN w.{$field} ELSE c.{$field} END LIKE :{$field}";
+                $params[$field] = '%' . $filters[$field] . '%';
+            }
+        }
+
         return [$where, $params];
     }
 
-    private function deleteWithReports(array $filters, array $user): int
-    {
-        [$where, $params] = $this->buildWhere($filters, $user, '');
-        $stmt = $this->db()->prepare(
-            "SELECT id FROM {$this->table} WHERE " . implode(' AND ', $where)
-        );
-        $stmt->execute($params);
-        $ids = array_map('intval', array_column($stmt->fetchAll(), 'id'));
-
-        if (empty($ids)) {
-            return 0;
-        }
-
-        $this->db()->beginTransaction();
-        try {
-            foreach (array_chunk($ids, 500) as $chunk) {
-                $placeholders = implode(',', array_fill(0, count($chunk), '?'));
-
-                $deleteReports = $this->db()->prepare("DELETE FROM reports WHERE work_item_id IN ({$placeholders})");
-                $deleteReports->execute($chunk);
-
-                $deleteItems = $this->db()->prepare("DELETE FROM {$this->table} WHERE id IN ({$placeholders})");
-                $deleteItems->execute($chunk);
-            }
-
-            $this->db()->commit();
-        } catch (\Throwable $exception) {
-            $this->db()->rollBack();
-            throw $exception;
-        }
-
-        return count($ids);
-    }
 }

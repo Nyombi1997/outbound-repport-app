@@ -32,10 +32,10 @@
                     <input type="text" name="value" value="<?= e($campaign['value']) ?>" required>
                     <button type="submit">Modifier</button>
                 </form>
-                <form method="POST" action="<?= url('/campaigns/delete') ?>" onsubmit="return confirm('Supprimer cette campagne et tous ses rapports liés ?')">
+                <form method="POST" action="<?= url('/campaigns/delete') ?>" onsubmit="return confirm('Retirer cette campagne du paramétrage ?')">
                     <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
                     <input type="hidden" name="id" value="<?= e((string) $campaign['id']) ?>">
-                    <button type="submit" class="btn-secondary">Supprimer</button>
+                    <button type="submit" class="btn-secondary">Retirer</button>
                 </form>
             </div>
         <?php endforeach; ?>

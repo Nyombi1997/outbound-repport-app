@@ -30,14 +30,14 @@ $router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddle
 $router->get('/customers', [CustomerController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/customers/show', [CustomerController::class, 'show'], [AuthMiddleware::class]);
 
+$router->post('/customers/assign', [CustomerController::class, 'assign'], [AuthMiddleware::class]);
 $router->post('/customers/start-date', [CustomerController::class, 'updateStartDate'], [AuthMiddleware::class]);
 
 $router->get('/work-items', [WorkItemController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/work-items/import', [WorkItemController::class, 'importForm'], [AuthMiddleware::class]);
 $router->post('/work-items/import', [WorkItemController::class, 'import'], [AuthMiddleware::class]);
 $router->get('/work-items/template', [WorkItemController::class, 'template'], [AuthMiddleware::class]);
-$router->post('/work-items/delete', [WorkItemController::class, 'delete'], [AuthMiddleware::class]);
-$router->post('/work-items/delete-filtered', [WorkItemController::class, 'deleteFiltered'], [AuthMiddleware::class]);
+$router->post('/work-items/transfer', [WorkItemController::class, 'transfer'], [AuthMiddleware::class]);
 
 $router->get('/users', [UserController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/users/create', [UserController::class, 'create'], [AuthMiddleware::class]);

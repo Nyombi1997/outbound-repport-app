@@ -4,7 +4,7 @@
     <form method="POST" action="<?= url('/login') ?>" data-loading-form>
         <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
         <div>
-            <label for="email">Email</label>
+            <label for="email">Adresse e-mail</label>
             <input type="email" name="email" id="email" value="<?= e(old('email')) ?>" required>
         </div>
         <div style="margin-top:12px">
