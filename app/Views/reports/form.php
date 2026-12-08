@@ -1,5 +1,7 @@
 <?php
 $reportData = $report ?? [];
+$callAttempts = (int) ($reportData['call_attempts'] ?? 1);
+$maxCallAttempts = \App\Models\Report::MAX_CALL_ATTEMPTS;
 $monthNames = [
     1 => 'janvier',
     2 => 'février',
@@ -203,7 +205,18 @@ $automaticFields = [
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div><label>Tentatives d’appel</label><input type="number" name="call_attempts" value="<?= e((string) ($reportData['call_attempts'] ?? 1)) ?>"></div>
+            <div>
+                <label for="call_attempts">Tentatives d’appel</label>
+                <div class="call-attempts-counter">
+                    <button type="button" class="btn-light" data-step="-1" aria-label="Diminuer le nombre de tentatives" <?= $callAttempts <= 1 ? 'disabled' : '' ?>>
+                        <i class="fa-solid fa-minus" aria-hidden="true"></i>
+                    </button>
+                    <input type="number" id="call_attempts" name="call_attempts" value="<?= $callAttempts ?>" min="1" max="<?= $maxCallAttempts ?>" readonly aria-live="polite">
+                    <button type="button" class="btn-light" data-step="1" aria-label="Augmenter le nombre de tentatives" <?= $callAttempts >= $maxCallAttempts ? 'disabled' : '' ?>>
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
             <div style="grid-column:1/-1">
                 <label>Commentaire du client</label>
                 <textarea name="customer_feedback"><?= e($reportData['customer_feedback'] ?? '') ?></textarea>

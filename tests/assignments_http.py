@@ -120,18 +120,43 @@ def run(base, fixtures):
     assert task(first.request('/work-items'), 'CLIENT-001') == id1
     print('OK — import XLSX, actualisation centrale, cellules vides, date manuelle et idempotence des tâches ouvertes')
 
+    create_path = '/reports/create?work_item_id=' + id1
+    counter = r'name="call_attempts" value="{}" min="1" max="\d+" readonly'
+    assert re.search(counter.format(1), first.request(create_path))
+    store_fields = {'_csrf': first.token(create_path), 'work_item_id': id1}
+    invalid_attempts = [{}, *({'call_attempts': value} for value in ('0', '-1', '1.5', '2abc', '2147483648', ['2']))]
+    for fields in invalid_attempts:
+        first.request('/reports/store', store_fields | fields, status=422)
     invalid = first.request('/reports/store', {
         '_csrf': first.token('/work-items'), 'work_item_id': id1,
-        'customer_feedback': 'x' * 67000,
+        'customer_feedback': 'x' * 67000, 'call_attempts': '1',
     })
     assert 'reste en attente' in invalid
     assert task(first.request('/work-items'), 'CLIENT-001') == id1
     saved = first.post('/reports/store', '/work-items', work_item_id=id1,
-                       package_name='Évolué', customer_feedback='Retour synthétique', satisfaction_level='4')
+                       package_name='Évolué', customer_feedback='Retour synthétique', satisfaction_level='4',
+                       call_attempts='3')
     assert 'Rapport enregistré' in saved and 'CLIENT-001' not in saved
     assert 'CLIENT-001' not in first.request('/work-items?progress_status=completed')
     personal = first.request('/reports')
     assert 'CLIENT-001' in personal and 'CLIENT-001' not in second.request('/reports')
+    report_row = next(row for row in re.findall(r'<tr.*?</tr>', personal, re.S) if 'CLIENT-001' in row)
+    edit_path = html.unescape(re.search(r'href="([^"]+)">Modifier</a>', report_row)[1])
+    edit_page = first.request(edit_path)
+    assert re.search(counter.format(3), edit_page)
+    update_fields = {
+        name: html.unescape(value)
+        for name, value in re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', edit_page)
+    }
+    for fields in invalid_attempts:
+        first.request('/reports/update', update_fields | fields, status=422)
+    assert re.search(counter.format(3), first.request(edit_path))
+    updated = first.request('/reports/update', update_fields | {
+        'call_attempts': '2', 'package_name': 'Évolué', 'customer_feedback': 'Retour synthétique',
+        'satisfaction_level': '4',
+    })
+    assert 'Rapport mis à jour' in updated
+    assert re.search(counter.format(2), first.request(edit_path))
     assert 'Retour synthétique' in admin.request(client_path)
     dashboard = admin.request('/dashboard?campaign=Relance')
     assert 'Tâches terminées' in dashboard and '4,00' in dashboard and re.search(r'33\s*%', dashboard)

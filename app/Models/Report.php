@@ -8,6 +8,8 @@ use App\Core\Model;
 
 class Report extends Model
 {
+    public const MAX_CALL_ATTEMPTS = 2147483647;
+
     protected string $table = 'reports';
 
     public function create(array $data): int

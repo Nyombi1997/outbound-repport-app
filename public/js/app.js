@@ -192,6 +192,27 @@
         });
     });
 
+    const callAttempts = document.getElementById('call_attempts');
+    if (callAttempts) {
+        const counter = callAttempts.parentElement;
+        const decrease = counter.querySelector('[data-step="-1"]');
+        const increase = counter.querySelector('[data-step="1"]');
+        const min = Number(callAttempts.min);
+        const max = Number(callAttempts.max);
+
+        counter.addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-step]');
+            if (!button || button.disabled) {
+                return;
+            }
+
+            const value = Math.min(max, Math.max(min, callAttempts.valueAsNumber + Number(button.dataset.step)));
+            callAttempts.valueAsNumber = value;
+            decrease.disabled = value <= min;
+            increase.disabled = value >= max;
+        });
+    }
+
     const reasonGroupsNode = document.getElementById('reasonGroupsData');
     const reasonCategory = document.getElementById('reason_category');
     const reasonType = document.getElementById('reason_type');

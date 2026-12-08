@@ -26,7 +26,7 @@ foreach ([
         'password_hash' => password_hash('Fixture-only-123', PASSWORD_DEFAULT),
         'is_active' => 1, 'welcome_email_sent_at' => null,
         'permissions' => ['view_dashboard' => true, 'view_reports' => true, 'create_reports' => true,
-            'export_reports' => true, 'edit_customer_start_date' => true],
+            'edit_reports' => $email === 'first', 'export_reports' => true, 'edit_customer_start_date' => true],
     ]);
 }
 

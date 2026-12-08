@@ -226,6 +226,14 @@ class ReportController extends Controller
 
     private function reportPayload(?array $workItem = null): array
     {
+        $callAttempts = filter_var($_POST['call_attempts'] ?? null, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => Report::MAX_CALL_ATTEMPTS],
+        ]);
+        if ($callAttempts === false) {
+            http_response_code(422);
+            exit('Nombre de tentatives d’appel invalide');
+        }
+
         $callDate = $workItem ? new \DateTime() : new \DateTime($_POST['call_date'] ?? 'now');
         $monthLabel = $this->frenchMonth((int) $callDate->format('n'));
         $contact = $workItem ? $this->formatDrcPhone((string) ($workItem['contact_number'] ?? '')) : trim($_POST['contact'] ?? '');
@@ -254,7 +262,7 @@ class ReportController extends Controller
             'call_status' => trim($_POST['call_status'] ?? ''),
             'channel' => trim($_POST['channel'] ?? ''),
             'customer_gender' => trim($_POST['customer_gender'] ?? ''),
-            'call_attempts' => (int) ($_POST['call_attempts'] ?? 0),
+            'call_attempts' => $callAttempts,
             'month_of_churn' => trim($_POST['month_of_churn'] ?? ''),
             'customer_availability' => trim($_POST['customer_availability'] ?? ''),
             'customer_feedback' => trim($_POST['customer_feedback'] ?? ''),

@@ -167,6 +167,8 @@ Les nouvelles tâches utilisent `work_items.customer_id` comme clé étrangère 
 
 La sauvegarde d’un rapport, son événement d’historique et la clôture de la tâche forment une transaction. La tâche sort alors de la base personnelle. Une réaffectation clôt l’ancienne tâche au statut `reassigned` et crée une nouvelle tâche en attente, avec l’ancien et le nouveau destinataire dans l’historique. Les anciens écrans de suppression des tâches et de leurs rapports sont remplacés par la réaffectation.
 
+Le formulaire de rapport utilise les boutons − et + pour ajuster le nombre de tentatives d’appel. Le compteur démarre à 1 en création et affiche la valeur enregistrée en modification. Pour un ancien rapport dont la valeur est inférieure à 1, cliquez sur + avant d’enregistrer.
+
 Le tableau de bord calcule le taux de traitement en divisant les tâches terminées par toutes les affectations du périmètre, y compris les lignes réaffectées et archivées. Les compteurs de clients uniques, d’affectations et de rapports sont indépendants. Les moyennes de satisfaction mensuelles utilisent les rapports qui ont une appréciation.
 
 La migration conserve les tâches héritées sans `Customer ID` et les données historiques associées. Parmi les anciennes tâches ouvertes pour le même client et la même campagne, elle archive les doublons et garde la ligne la plus récente. Toute tâche déjà liée à un rapport passe au statut terminé si elle était encore en attente. Les changements d’état de migration n’ajoutent pas d’événement daté à l’historique.
